@@ -8,7 +8,7 @@ This is a place to learn and try things out. Everything here is a static page th
 
 - `index.html` is the homepage. It lists every entry in `registry.js`.
 - `registry.js` holds the site title and the list of experiments.
-- `assets/` holds the shared styles, the homepage script, and the font.
+- `assets/` holds the shared styles, the homepage script and styles, and the font.
 - `template/` is a starting page to copy.
 - Every other folder is one experiment.
 

@@ -6,11 +6,7 @@ window.SITE = {
   tagline: "A place to try things out. Demos, simulations, and odd ideas that run in your browser.",
   noun: "experiment",
   nounPlural: "experiments",
-  source: "https://github.com/reversetuna/experiments",
-  links: [
-    { name: "Tools", url: "https://tools.reversetuna.com/" },
-    { name: "Experiments", url: "https://exp.reversetuna.com/" }
-  ]
+  source: "https://github.com/reversetuna/experiments"
 };
 
 // One entry per experiment. Fields:

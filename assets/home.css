@@ -1,37 +1,31 @@
-/* Homepage only. */
-.intro { padding: 72px 0 40px; }
-.intro p { margin-top: 16px; max-width: 560px; }
+/* Homepage only. A narrow page with a large title and one row per experiment. */
+:root { --page: 960px; }
 
-.search { display: block; width: 100%; }
-.search[hidden] { display: none; }
-.search::-webkit-search-cancel-button { -webkit-appearance: none; }
+.intro { padding: 112px 0 32px; border-bottom: 4px solid #000; }
+.intro h1 { font-size: 104px; line-height: 0.95; letter-spacing: -0.03em; }
+.intro p { margin-top: 24px; max-width: 480px; }
 
-.group { margin-top: 48px; }
-.group h2 { margin-bottom: 16px; }
-
-/* Flush grid with 1px rules. Every cell has a full border and overlaps
-   its neighbors by 1px, so a partly filled row has no stray rules. */
-.grid {
+.entry {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  padding: 1px 0 0 1px;
-}
-.cell {
-  display: block;
-  min-height: 120px;
-  margin: -1px 0 0 -1px;
-  padding: 16px;
-  border: 1px solid #000;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 130px;
+  gap: 32px;
+  align-items: baseline;
+  padding: 28px 0;
+  border-bottom: 1px solid #000;
   text-decoration: none;
 }
-.cell:hover { background: var(--band); }
-.cell:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-.cell h3 { font-weight: 700; }
-.cell p { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.entry h2 { font-size: 32px; }
+.entry:hover h2 { color: var(--gold-text); }
+.entry:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.entry .category { font-size: 14px; text-align: right; }
 
 .empty { margin-top: 48px; }
+.footer { border-top: 0; }
 
-@media (max-width: 600px) {
-  h1 { font-size: 32px; }
-  .intro { padding: 48px 0 32px; }
+@media (max-width: 760px) {
+  .intro { padding: 56px 0 24px; }
+  .intro h1 { font-size: 52px; }
+  .entry { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 24px 0; }
+  .entry h2 { font-size: 24px; }
+  .entry .category { text-align: left; }
 }
