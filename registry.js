@@ -24,7 +24,7 @@ window.ENTRIES = [
   {
     name: "Assembly Instructions",
     path: "assembly/",
-    description: "Draft work instruction for a frame assembly, with labeled exploded views rendered from the FreeCAD assembly.",
+    description: "Draft work instruction for a frame assembly, with labeled exploded views.",
     category: "Documentation"
   },
   {
