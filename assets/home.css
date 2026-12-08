@@ -1,9 +1,17 @@
-/* Homepage only. A narrow page with a large title and one row per experiment. */
-:root { --page: 960px; }
+/* Homepage only. A dark, narrow page with a large title and one row per experiment.
+   The pages inside each experiment keep the light styles from base.css. */
+:root {
+  --page: 960px;
+  --bg: #0d0d0d;
+  --text: #f1f1f1;
+  --muted: #9a9a9a;
+  --rule: #3d3d3d;
+  color-scheme: dark;
+}
 
-.intro { padding: 112px 0 32px; border-bottom: 4px solid #000; }
+.intro { padding: 112px 0 32px; border-bottom: 4px solid var(--text); }
 .intro h1 { font-size: 104px; line-height: 0.95; letter-spacing: -0.03em; }
-.intro p { margin-top: 24px; max-width: 480px; }
+.intro p { margin-top: 24px; max-width: 480px; color: var(--muted); }
 
 .entry {
   display: grid;
@@ -11,13 +19,13 @@
   gap: 32px;
   align-items: baseline;
   padding: 28px 0;
-  border-bottom: 1px solid #000;
+  border-bottom: 1px solid var(--rule);
   text-decoration: none;
 }
 .entry h2 { font-size: 32px; }
-.entry:hover h2 { color: var(--gold-text); }
-.entry:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.entry .category { font-size: 14px; text-align: right; }
+.entry:hover h2 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.entry:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.entry .category { font-size: 14px; text-align: right; color: var(--muted); }
 
 .empty { margin-top: 48px; }
 .footer { border-top: 0; }

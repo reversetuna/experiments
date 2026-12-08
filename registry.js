@@ -3,15 +3,15 @@
 
 window.SITE = {
   title: "Experiments",
-  tagline: "A place to try things out. Demos, simulations, and odd ideas that run in your browser.",
+  tagline: "Demos, simulations, and odd ideas.",
   noun: "experiment",
   nounPlural: "experiments",
   source: "https://github.com/reversetuna/experiments"
 };
 
 // One entry per experiment. Fields:
-//   name         Short capitalized name, for example "Feeder Throughput"
-//   path         Folder name with a trailing slash, for example "feeder-throughput/"
+//   name         Short capitalized name, for example "Double Pendulum"
+//   path         Folder name with a trailing slash, for example "double-pendulum/"
 //   description  One plain sentence saying what it does
 //   category     Optional section name on the homepage, for example "Simulations"
 window.ENTRIES = [
@@ -30,7 +30,7 @@ window.ENTRIES = [
   {
     name: "Jog and Vision Tester",
     path: "jog-vision/",
-    description: "Connect to a LumenPnP over Web Serial to jog it and run the lights, air, and Photon feeders, with a live camera view and exposure control.",
+    description: "Jog a motion controller over Web Serial and switch its lights, air, and feeders, next to a live camera view with exposure control.",
     category: "Hardware"
   }
 ];

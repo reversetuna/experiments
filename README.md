@@ -14,7 +14,7 @@ This is a place to learn and try things out. Everything here is a static page th
 
 ## Adding an Experiment
 
-1. Copy `template/` to a new folder with a short lowercase name, for example `feeder-throughput/`.
+1. Copy `template/` to a new folder with a short lowercase name, for example `double-pendulum/`.
 2. Build the experiment inside that folder. It must work as a standalone static page. Keep its files inside its own folder and load them with relative paths.
 3. Keep the "Back to all" link at the top of the page.
 4. Add one entry to `ENTRIES` in `registry.js` so the experiment shows up on the homepage.
