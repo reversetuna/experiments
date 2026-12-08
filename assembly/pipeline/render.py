@@ -267,9 +267,6 @@ def main():
             now = anchor_point(bb, frac)
             then = [now[i] - off[i] for i in range(3)]
             meta["traces"].append({"part": label, "from": project(now), "to": project(then)})
-        for a in shot.get("arrows", []):
-            meta.setdefault("arrows", []).append(
-                {"from": project(a["from"]), "to": project(a["to"]), "text": a.get("text", "")})
         json.dump(meta, open(os.path.join(OUT, name + ".meta.json"), "w"), indent=1)
         say("  saved", raw, "height", round(height, 2))
 

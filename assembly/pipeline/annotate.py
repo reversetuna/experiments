@@ -93,7 +93,7 @@ for meta_path in sorted(glob.glob(os.path.join(SRC, "*.meta.json"))):
         dashed(d, a, b, 10 * S, 7 * S, int(2 * S), TRACE)
         arrow_head(d, a, b, 13 * S, TRACE)
 
-    f = font(meta.get("font_size", 26))
+    f = font(26)
     for i, a in enumerate(meta["annotations"]):
         fresh = LABELS.get(name, [])
         if i < len(fresh) and len(fresh[i]["targets"]) == len(a["px"]):
@@ -126,8 +126,7 @@ for meta_path in sorted(glob.glob(os.path.join(SRC, "*.meta.json"))):
             d.text((tx, y0 + i * lh), t, font=f, fill=BLACK)
 
     out = Image.alpha_composite(base, over).resize((w, h), Image.LANCZOS)
-    if meta.get("flatten", True):
-        bg = Image.new("RGBA", out.size, PAPER)
-        out = Image.alpha_composite(bg, out).convert("RGB")
+    bg = Image.new("RGBA", out.size, PAPER)
+    out = Image.alpha_composite(bg, out).convert("RGB")
     out.save(os.path.join(DST, name + ".png"), optimize=True)
     print("wrote", name + ".png")
