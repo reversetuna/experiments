@@ -19,4 +19,10 @@ window.SITE = {
 //   description  One plain sentence saying what it does
 //   category     Optional section name on the homepage, for example "Simulations"
 window.ENTRIES = [
+  {
+    name: "Order Queue Bottleneck",
+    path: "order-queue/",
+    description: "Orders stack up in a queue while three parts are built at different rates. Building more of a part that is not the bottleneck ships nothing extra.",
+    category: "Simulations"
+  }
 ];

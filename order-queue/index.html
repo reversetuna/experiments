@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Queue Bottleneck</title>
+<style>
+@font-face {
+  font-family: "Figtree";
+  src: url("../assets/fonts/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+.back { font-size: 14px; color: inherit; text-decoration: none; align-self: flex-start; }
+.back:hover { text-decoration: underline; }
+/* Layout: animation stage on the left, build-rate controls on the right, stacked on narrow screens. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --fg: #16202b;
+  --muted: #5a6775;
+  --line: #d3dae1;
+  --part-a: #d47a1f;
+  --part-b: #17879c;
+  --part-c: #7455cf;
+  --ok: #24894e;
+  --short: #c2382f;
+  --font-display: "Figtree", sans-serif;
+  --font-body: "Figtree", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151a;
+    --surface: #1a2027;
+    --fg: #e7ecf1;
+    --muted: #94a1ae;
+    --line: #2d3742;
+    --part-a: #f0a04b;
+    --part-b: #40b6ca;
+    --part-c: #a48df2;
+    --ok: #4fc581;
+    --short: #f0766c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151a;
+  --surface: #1a2027;
+  --fg: #e7ecf1;
+  --muted: #94a1ae;
+  --line: #2d3742;
+  --part-a: #f0a04b;
+  --part-b: #40b6ca;
+  --part-c: #a48df2;
+  --ok: #4fc581;
+  --short: #f0766c;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 40px;
+}
+.wrap { max-width: 940px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--font-display); font-size: 1.7rem; line-height: 1.15; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.lede { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+.status {
+  margin: 0; padding: 12px 14px; background: var(--surface);
+  border: 1px solid var(--line); border-left: 4px solid var(--short); border-radius: 6px;
+  font-weight: 500; min-height: 3em;
+}
+.status.good { border-left-color: var(--ok); }
+.layout { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.stage-col, .side { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+canvas { display: block; width: 100%; max-width: 100%; }
+.legend { margin: 0; color: var(--muted); font-size: 0.87rem; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.stat b { display: block; font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 0.8rem; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.panel h2 { font-family: var(--font-display); font-size: 1rem; margin: 0; }
+.rate { display: flex; flex-direction: column; gap: 4px; }
+.rate-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chip { width: 22px; height: 22px; border-radius: 4px; display: inline-grid; place-items: center; color: var(--surface); font-family: var(--font-display); font-weight: 700; font-size: 0.8rem; }
+.chip.a { background: var(--part-a); } .chip.b { background: var(--part-b); } .chip.c { background: var(--part-c); }
+.rate label { font-weight: 600; }
+.rate output { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tag { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; padding: 1px 6px; border-radius: 3px; border: 1px solid currentColor; }
+.tag.short { color: var(--short); } .tag.enough { color: var(--ok); }
+.rate input[type=range] { width: 100%; accent-color: var(--fg); margin: 0; }
+.rate small { color: var(--muted); font-size: 0.8rem; }
+.cap { display: flex; flex-direction: column; gap: 6px; }
+.cap-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.cap-head span + span { font-weight: 500; font-variant-numeric: tabular-nums; }
+.cap-bar { display: flex; height: 12px; border-radius: 3px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.cap-bar i { display: block; height: 100%; }
+.cap-bar .a { background: var(--part-a); } .cap-bar .b { background: var(--part-b); } .cap-bar .c { background: var(--part-c); }
+.cap small { color: var(--muted); font-size: 0.8rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+button {
+  font: inherit; font-weight: 500; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--fg); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--part-b); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="../">Back to all</a>
+  <p class="status" id="status"></p>
+
+  <div class="layout">
+    <div class="stage-col">
+      <canvas id="stage" role="img" aria-label="Animation of orders stacking up in a queue above shelves of LumenPnP, accessories and feeders"></canvas>
+      <p class="legend">Each built part goes to the oldest order that still needs it. A part goes on the shelf only when no order in the queue needs it. The bottom order ships once it is full.</p>
+    </div>
+
+    <div class="side">
+      <div class="stats">
+        <div class="stat"><b id="statShipped">0</b><span>orders shipped</span></div>
+        <div class="stat"><b id="statWaiting">0</b><span>orders waiting</span></div>
+        
+      </div>
+
+      <div class="panel">
+        <h2>What the shop builds</h2>
+        <div class="cap">
+          <div class="cap-head"><span>Production capacity</span><span id="capText"></span></div>
+          <div class="cap-bar"><i id="segA" class="a"></i><i id="segB" class="b"></i><i id="segC" class="c"></i></div>
+          <small>The shop can build 2.75 units per second in total. To build more of one thing, build less of another.</small>
+        </div>
+        <div class="rate">
+          <div class="rate-head"><span class="chip a">L</span><label for="rateA">LumenPnP</label><span class="tag" id="tagA"></span><output id="outA" for="rateA"></output></div>
+          <input type="range" id="rateA" min="0" max="2.75" step="0.125" value="1.875">
+          <small>Orders use about 0.5 per second</small>
+        </div>
+        <div class="rate">
+          <div class="rate-head"><span class="chip b">A</span><label for="rateB">Accessories</label><span class="tag" id="tagB"></span><output id="outB" for="rateB"></output></div>
+          <input type="range" id="rateB" min="0" max="2.75" step="0.125" value="0.125">
+          <small>Orders use about 0.25 per second</small>
+        </div>
+        <div class="rate">
+          <div class="rate-head"><span class="chip c">F</span><label for="rateC">Feeders</label><span class="tag" id="tagC"></span><output id="outC" for="rateC"></output></div>
+          <input type="range" id="rateC" min="0" max="2.75" step="0.125" value="0.75">
+          <small>Orders use about 1.5 per second</small>
+        </div>
+        <div class="buttons">
+          <button type="button" id="btnPlay">Pause</button>
+          <button type="button" id="btnReset">Start over</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var cv = document.getElementById('stage');
+  var ctx = cv.getContext('2d');
+  var PARTS = ['A', 'B', 'C'];
+  var NEED = { A: 1, B: 0.5, C: 3 };
+  var RANGE = { A: [0, 2], B: [0, 1], C: [2, 4] };
+  var TITLE = { A: 'LumenPnP', B: 'Accessories', C: 'Feeders' };
+  var NAME = { A: 'LumenPnP', B: 'accessories', C: 'feeders' };
+  var LETTER = { A: 'L', B: 'A', C: 'F' };
+  var MAXSLOTS = 7;
+  var COL0 = { A: 0, B: 2, C: 3 };
+  var ORDER_EVERY = 2;
+  var MAXVIS = 6;
+  var DEFAULTS = { A: 1.875, B: 0.125, C: 0.75 };
+  var CAPACITY = 2.75;
+  var FLY = 0.3, STAGGER = 0.05, HOLD = 0.2, LEAVE = 0.3;
+  var G = 30, VMAX = 9;
+
+  var rate = { A: DEFAULTS.A, B: DEFAULTS.B, C: DEFAULTS.C };
+  var S, L = {}, C = {};
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var playing = !reduced;
+
+  function fresh() {
+    return {
+      stock: { A: 0, B: 0, C: 0 }, acc: { A: 0, B: 0, C: 0 }, pop: { A: 9, B: 9, C: 9 },
+      orders: [], fly: [], backlog: 0, shipped: 0, orderT: ORDER_EVERY - 0.3
+    };
+  }
+
+  function makeOrder() {
+    var need = {}, slots = [], ks = [];
+    PARTS.forEach(function (p) {
+      need[p] = RANGE[p][0] + Math.floor(Math.random() * (RANGE[p][1] - RANGE[p][0] + 1));
+      for (var k = 1; k <= need[p]; k++) { slots.push(p); ks.push(k); }
+    });
+    return { pos: MAXVIS, v: 0, state: 'q', t: 0, need: need, slots: slots, ks: ks,
+      got: { A: 0, B: 0, C: 0 }, arrived: [], n: 0 };
+  }
+
+  function update(dt) {
+    var i, p, o;
+    for (i = 0; i < 3; i++) {
+      p = PARTS[i];
+      S.pop[p] += dt;
+      S.acc[p] += rate[p] * dt;
+      while (S.acc[p] >= 1) { S.acc[p] -= 1; S.stock[p] += 1; S.pop[p] = 0; }
+    }
+    S.orderT += dt;
+    while (S.orderT >= ORDER_EVERY) { S.orderT -= ORDER_EVERY; S.backlog += 1; }
+
+    var n = S.orders.length;
+    if (S.backlog > 0 && n < MAXVIS && (n === 0 || S.orders[n - 1].pos <= MAXVIS - 1.1)) {
+      S.orders.push(makeOrder());
+      S.backlog -= 1;
+    }
+    for (i = 0; i < S.orders.length; i++) {
+      o = S.orders[i];
+      if (o.pos > i) {
+        o.v = Math.min(VMAX, o.v + G * dt);
+        var np = o.pos - o.v * dt;
+        var floor = i > 0 ? Math.max(i, S.orders[i - 1].pos + 1) : i;
+        if (np <= floor) { np = floor; o.v = floor === i ? 0 : S.orders[i - 1].v; }
+        o.pos = np;
+      }
+    }
+    var q, f;
+    for (i = 0; i < 3; i++) {
+      p = PARTS[i];
+      for (q = 0; q < S.orders.length && S.stock[p] > 0; q++) {
+        o = S.orders[q];
+        if (o.state !== 'q' || o.pos > MAXVIS - 1) continue;
+        while (S.stock[p] > 0 && o.got[p] < o.need[p]) {
+          S.stock[p] -= 1; o.got[p] += 1;
+          for (var j = 0; j < o.slots.length; j++) {
+            if (o.slots[j] === p && o.ks[j] === o.got[p]) { S.fly.push({ o: o, j: j, p: p, t: 0 }); break; }
+          }
+        }
+      }
+    }
+    for (i = S.fly.length - 1; i >= 0; i--) {
+      f = S.fly[i];
+      f.t += dt;
+      if (f.t >= FLY) { f.o.arrived[f.j] = true; f.o.n += 1; S.fly.splice(i, 1); }
+    }
+    o = S.orders[0];
+    if (o) {
+      if (o.state === 'q' && o.pos === 0 && o.n === o.slots.length) {
+        o.state = 'fill'; o.t = 0;
+      } else if (o.state === 'fill') {
+        o.t += dt;
+        if (o.t >= HOLD) { o.state = 'leave'; o.t = 0; }
+      } else if (o.state === 'leave') {
+        o.t += dt;
+        if (o.t >= LEAVE) { S.orders.shift(); S.shipped += 1; }
+      }
+    }
+  }
+
+  function readColors() {
+    var cs = getComputedStyle(document.documentElement);
+    ['bg', 'surface', 'fg', 'muted', 'line', 'part-a', 'part-b', 'part-c'].forEach(function (k) {
+      C[k] = cs.getPropertyValue('--' + k).trim();
+    });
+    C.A = C['part-a']; C.B = C['part-b']; C.C = C['part-c'];
+  }
+
+  function layout() {
+    var W = Math.max(280, Math.floor(cv.clientWidth));
+    var dpr = window.devicePixelRatio || 1;
+    L.W = W;
+    L.wellX = 0; L.wellW = W; L.wellTop = 30; L.pad = 8;
+    L.barW = L.wellW - 24;
+    L.gap = 6; L.gg = 16;
+    L.s = Math.floor(Math.min(40, (L.barW - 24 - 2 * L.gg - (MAXSLOTS - 1) * L.gap) / MAXSLOTS));
+    L.barH = L.s + 12;
+    L.rowH = L.barH + 6;
+    L.wellH = MAXVIS * L.rowH + L.pad * 2 - 6;
+    L.nameY = L.wellTop + L.wellH + 32;
+    L.labelY = L.nameY + 28;
+    L.sq = 10; L.sg = 2;
+    L.colW = W / 3;
+    L.cols = Math.min(10, Math.floor((L.colW - 16) / (L.sq + L.sg)));
+    L.rows = 6;
+    L.gridTop = L.labelY + 14;
+    L.gridBottom = L.gridTop + L.rows * (L.sq + L.sg);
+    L.H = L.gridBottom + 8;
+    cv.style.height = L.H + 'px';
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(L.H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function slotX(j, n) {
+    var inner = n * L.s + (n - 1) * L.gap + 2 * L.gg;
+    var g = j >= COL0.C ? 2 : j >= COL0.B ? 1 : 0;
+    return L.wellX + 12 + (L.barW - inner) / 2 + j * (L.s + L.gap) + g * L.gg;
+  }
+  function orderY(pos) { return L.wellTop + L.pad + (MAXVIS - 1 - pos) * L.rowH; }
+  function gridX(i) {
+    var gw = L.cols * (L.sq + L.sg) - L.sg;
+    return i * L.colW + (L.colW - gw) / 2;
+  }
+  function ease(t) { t = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - t, 3); }
+
+  function drawSlot(x, y, p, mode) {
+    var s = L.s;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([]);
+    if (mode === 'full') {
+      ctx.globalAlpha = 1; rr(x, y, s, s, 4); ctx.fillStyle = C[p]; ctx.fill();
+      ctx.fillStyle = C.surface;
+    } else if (mode === 'ready') {
+      rr(x, y, s, s, 4); ctx.globalAlpha = 0.25; ctx.fillStyle = C[p]; ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = C[p]; ctx.stroke();
+      ctx.fillStyle = C[p];
+    } else if (mode === 'short') {
+      ctx.setLineDash([4, 3]); rr(x, y, s, s, 4); ctx.strokeStyle = C[p]; ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = C[p];
+    } else {
+      ctx.globalAlpha = 0.55; rr(x, y, s, s, 4); ctx.strokeStyle = C[p]; ctx.stroke();
+      ctx.fillStyle = C[p];
+    }
+    ctx.font = '600 ' + Math.round(s * 0.42) + 'px "Figtree", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(LETTER[p], x + s / 2, y + s / 2 + 1);
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    var i, j, p, o;
+    ctx.clearRect(0, 0, L.W, L.H);
+
+    ctx.font = '600 13px "Figtree", sans-serif';
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left'; ctx.fillStyle = C.fg;
+    ctx.fillText('Order queue', 2, 19);
+    if (S.backlog > 0) {
+      ctx.textAlign = 'right';
+      ctx.fillText('+' + S.backlog + ' more waiting above', L.W - 2, 19);
+    }
+
+    rr(L.wellX + 0.5, L.wellTop + 0.5, L.wellW - 1, L.wellH - 1, 6);
+    ctx.fillStyle = C.surface; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = C.line; ctx.stroke();
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L.wellX + 1, L.wellTop + 1, L.wellW - 2, L.wellH - 2); ctx.clip();
+    PARTS.forEach(function (lp) {
+      var c1 = lp === 'A' ? 1 : lp === 'B' ? 2 : 6;
+      var x0 = slotX(COL0[lp], MAXSLOTS) - 6, x1 = slotX(c1, MAXSLOTS) + L.s + 6;
+      ctx.globalAlpha = 0.14; ctx.fillStyle = C[lp];
+      ctx.fillRect(x0, L.wellTop + 1, x1 - x0, L.wellH - 2);
+    });
+    ctx.globalAlpha = 1;
+    for (i = S.orders.length - 1; i >= 0; i--) {
+      o = S.orders[i];
+      var y = orderY(o.pos), dx = 0, alpha = 1;
+      if (o.state === 'leave') { var e = ease(o.t / LEAVE); dx = e * L.barW * 0.7; alpha = 1 - e; }
+      ctx.save();
+      ctx.translate(dx, 0);
+      ctx.globalAlpha = alpha;
+      rr(L.wellX + 12, y, L.barW, L.barH, 6);
+      ctx.fillStyle = C.bg; ctx.globalAlpha = alpha * 0.5; ctx.fill(); ctx.globalAlpha = alpha;
+      ctx.lineWidth = i === 0 ? 2 : 1;
+      ctx.strokeStyle = i === 0 ? C.fg : C.line;
+      ctx.stroke();
+      var ns = o.slots.length;
+      for (j = 0; j < ns; j++) {
+        p = o.slots[j];
+        var mode = o.arrived[j] ? 'full' : 'short';
+        drawSlot(slotX(COL0[p] + o.ks[j] - 1, MAXSLOTS), y + 6, p, mode);
+        ctx.globalAlpha = alpha;
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+
+    for (i = 0; i < 3; i++) {
+      p = PARTS[i];
+      var cx = i * L.colW + L.colW / 2;
+      var gx = gridX(i);
+      var cap = L.cols * L.rows;
+      var n = Math.min(S.stock[p], cap);
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '600 12px "Figtree", sans-serif';
+      var nm = TITLE[p];
+      var tw = ctx.measureText(nm).width;
+      var lx = cx - (16 + tw) / 2;
+      ctx.fillStyle = C[p]; ctx.fillRect(lx, L.nameY - 10, 10, 10);
+      ctx.textAlign = 'left'; ctx.fillStyle = C.muted;
+      ctx.fillText(nm, lx + 16, L.nameY);
+      ctx.font = '700 22px "Figtree", sans-serif';
+      ctx.textAlign = 'center'; ctx.fillStyle = C.fg;
+      ctx.fillText(String(S.stock[p]), cx, L.labelY);
+
+      ctx.fillStyle = C.line;
+      ctx.fillRect(gx - 4, L.gridBottom, L.cols * (L.sq + L.sg) - L.sg + 8, 2);
+      ctx.fillStyle = C[p];
+      for (j = 0; j < n; j++) {
+        var col = j % L.cols, row = Math.floor(j / L.cols);
+        var sx = gx + col * (L.sq + L.sg);
+        var sy = L.gridBottom - (row + 1) * (L.sq + L.sg);
+        var sc = 1;
+        if (j === n - 1 && S.stock[p] <= cap && S.pop[p] < 0.15) sc = 0.3 + 0.7 * (S.pop[p] / 0.15);
+        var d = L.sq * sc, off = (L.sq - d) / 2;
+        ctx.fillRect(sx + off, sy + off, d, d);
+      }
+    }
+
+    for (i = 0; i < S.fly.length; i++) {
+      var f = S.fly[i];
+      var pi = PARTS.indexOf(f.p);
+      var k = ease(f.t / FLY);
+      var fx = pi * L.colW + L.colW / 2;
+      var fy = L.gridTop + 10;
+      var tx = slotX(COL0[f.p] + f.o.ks[f.j] - 1, MAXSLOTS) + L.s / 2, ty = orderY(f.o.pos) + 6 + L.s / 2;
+      var size = L.sq + (L.s - L.sq) * k;
+      var px = fx + (tx - fx) * k, py = fy + (ty - fy) * k;
+      rr(px - size / 2, py - size / 2, size, size, 3);
+      ctx.fillStyle = C[f.p]; ctx.fill();
+    }
+  }
+
+  var el = {
+    status: document.getElementById('status'),
+    shipped: document.getElementById('statShipped'),
+    waiting: document.getElementById('statWaiting'),
+    
+    play: document.getElementById('btnPlay')
+  };
+  function setText(node, v) { if (node.textContent !== v) node.textContent = v; }
+  function joinParts(list, word) {
+    if (list.length === 1) return list[0];
+    if (list.length === 2) return list[0] + ' ' + word + ' ' + list[1];
+    return list[0] + ', ' + list[1] + ' ' + word + ' ' + list[2];
+  }
+  function nm(p) { return NAME[p]; }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function fmt(n) { return (Math.round(n * 10) / 10).toString(); }
+
+  function refreshControls() {
+    var ratio = {}, min = Infinity;
+    PARTS.forEach(function (p) {
+      ratio[p] = rate[p] / NEED[p];
+      if (ratio[p] < min) min = ratio[p];
+      document.getElementById('out' + p).textContent = String(rate[p]) + ' per second';
+      document.getElementById('rate' + p).value = rate[p];
+      var tag = document.getElementById('tag' + p);
+      var enough = ratio[p] >= 1 / ORDER_EVERY;
+      tag.textContent = enough ? 'enough' : 'short';
+      tag.className = 'tag ' + (enough ? 'enough' : 'short');
+    });
+    PARTS.forEach(function (p) { document.getElementById('seg' + p).style.width = (rate[p] / CAPACITY * 100) + '%'; });
+    document.getElementById('capText').textContent = (rate.A + rate.B + rate.C) + ' of ' + CAPACITY + ' units per second';
+    var limiting = PARTS.filter(function (p) { return ratio[p] - min < 1e-6; });
+    var rest = PARTS.filter(function (p) { return limiting.indexOf(p) < 0; });
+    var arrive = 60 / ORDER_EVERY;
+    var msg;
+    if (min >= 1 / ORDER_EVERY) {
+      msg = 'You are building enough of every part to keep up with the ' + arrive + ' orders a minute coming in.';
+      el.status.className = 'status good';
+    } else {
+      msg = 'You can ship about ' + fmt(min * 60) + ' orders a minute and ' + arrive + ' arrive. ' +
+        cap(joinParts(limiting.map(nm), 'and')) + (limiting.length > 1 || limiting[0] !== 'A' ? ' are' : ' is') + ' holding orders back.';
+      if (rest.length) msg += ' Building more ' + joinParts(rest.map(nm), 'or') + ' changes nothing.';
+      el.status.className = 'status';
+    }
+    el.status.textContent = msg;
+  }
+
+  function refreshStats() {
+    var waiting = S.backlog + S.orders.length;
+    if (S.orders[0] && S.orders[0].state !== 'q') waiting -= 1;
+    setText(el.shipped, String(S.shipped));
+    setText(el.waiting, String(waiting));
+    
+  }
+
+  PARTS.forEach(function (p) {
+    document.getElementById('rate' + p).addEventListener('input', function (ev) {
+      var others = 0;
+      PARTS.forEach(function (q) { if (q !== p) others += rate[q]; });
+      rate[p] = Math.max(0, Math.min(parseFloat(ev.target.value), CAPACITY - others));
+      refreshControls();
+    });
+  });
+  document.getElementById('btnReset').addEventListener('click', function () {
+    rate = { A: DEFAULTS.A, B: DEFAULTS.B, C: DEFAULTS.C };
+    S = fresh();
+    refreshControls();
+  });
+  el.play.addEventListener('click', function () {
+    playing = !playing;
+    el.play.textContent = playing ? 'Pause' : 'Play';
+  });
+
+  S = fresh();
+  for (var w = 0; w < 14 * 30; w++) update(1 / 30);
+  el.play.textContent = playing ? 'Pause' : 'Play';
+  readColors();
+  layout();
+  refreshControls();
+
+  if (window.ResizeObserver) {
+    var lastW = 0;
+    new ResizeObserver(function () {
+      var nw = Math.floor(cv.clientWidth);
+      if (nw !== lastW) { lastW = nw; layout(); }
+    }).observe(cv.parentElement);
+  } else {
+    window.addEventListener('resize', layout);
+  }
+
+  var last = performance.now(), frame = 0;
+  function tick(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (frame++ % 30 === 0) readColors();
+    if (playing) update(dt);
+    draw();
+    refreshStats();
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
