@@ -30,5 +30,11 @@ window.ENTRIES = [
     path: "assembly/",
     description: "Draft work instruction for a frame assembly, with labeled exploded views rendered from the FreeCAD assembly.",
     category: "Documentation"
+  },
+  {
+    name: "Jog and Vision Tester",
+    path: "jog-vision/",
+    description: "Connect to a LumenPnP over Web Serial to jog it and run the lights, air, and Photon feeders, with a live camera view and exposure control.",
+    category: "Hardware"
   }
 ];

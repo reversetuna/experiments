@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jog and Vision Tester</title>
+  <link rel="stylesheet" href="../assets/base.css">
+  <style>
+    :root { --page: 1400px; }
+    [hidden] { display: none !important; }
+    main { padding: 32px 0 0; }
+    main h1 { font-size: 32px; }
+    main h2 { margin-bottom: 16px; }
+    main h3 { margin: 24px 0 8px; }
+
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 32px; }
+    .top .connect { display: flex; align-items: center; gap: 16px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 48px; align-items: start; }
+    @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    section { margin-bottom: 40px; }
+    .wide { border-top: 1px solid var(--line); padding-top: 32px; }
+
+    main button { padding: 10px 14px; background: #fff; border: 1px solid #000; white-space: nowrap; }
+    main button:hover { background: #efefef; }
+    main button.primary { background: var(--gold); border-color: var(--gold); padding: 14px 24px; }
+    main button.on { background: #000; color: #fff; }
+    main button:disabled { opacity: 0.35; cursor: default; background: #fff; }
+    main input[type="text"], main input[type="number"], main select { padding: 9px 12px; font-size: 14px; }
+    main input[type="number"] { width: 90px; }
+    main input[type="range"] { accent-color: #000; }
+    label { font-size: 14px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .row .grow { flex: 1; min-width: 120px; }
+    .note { font-size: 14px; margin: 8px 0; }
+    .value { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* Camera */
+    .view { position: relative; background: #efefef; aspect-ratio: 16 / 9; margin-bottom: 16px; overflow: hidden; }
+    .view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+    .view .h, .view .v { position: absolute; background: var(--gold); pointer-events: none; }
+    .view .h { left: 0; right: 0; top: 50%; height: 1px; }
+    .view .v { top: 0; bottom: 0; left: 50%; width: 1px; }
+    .field { display: grid; grid-template-columns: 170px minmax(0, 1fr) 90px; gap: 12px; align-items: center; margin-bottom: 8px; font-size: 14px; }
+    .field input[type="range"] { width: 100%; }
+    .field .value { text-align: right; }
+
+    /* Jog */
+    .jog { display: flex; gap: 32px; align-items: center; margin: 16px 0; }
+    .pad { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 48px); gap: 4px; }
+    .zpad { display: grid; grid-template-columns: 64px; grid-template-rows: repeat(3, 48px); gap: 4px; }
+    .pad button, .zpad button { padding: 0; }
+    .pos { display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; margin: 12px 0; }
+
+    /* Feeders */
+    #feeder-table { width: 100%; margin: 16px 0; }
+    #feeder-table td:last-child { text-align: right; }
+    #feeder-table button { margin-left: 4px; }
+    .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 48px; }
+    .result { font-size: 14px; margin: 8px 0 0; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+
+    /* Console */
+    #log { height: 300px; overflow-y: auto; border: 1px solid #000; padding: 8px 12px; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: pre-wrap; word-break: break-all; }
+    #log .tx { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="bar">
+      <a href="../">Back to all</a>
+    </header>
+
+    <main>
+      <div class="top">
+        <h1>Jog and Vision Tester</h1>
+        <div class="connect">
+          <span id="serial-status" class="note"></span>
+          <button id="connect" class="primary" type="button">Connect LumenPnP</button>
+        </div>
+      </div>
+
+      <div class="layout">
+        <div>
+          <section>
+            <h2>Camera</h2>
+            <div class="view">
+              <video id="video" autoplay playsinline muted></video>
+              <div id="cross"><div class="h"></div><div class="v"></div></div>
+            </div>
+            <div class="row">
+              <button id="cam-start" type="button">Start Camera</button>
+              <select id="cam-select" class="grow" hidden></select>
+              <label><input id="cross-toggle" type="checkbox" checked> Crosshair</label>
+              <span id="cam-info" class="note"></span>
+            </div>
+            <p id="cam-error" class="note" hidden></p>
+
+            <div id="exposure" hidden>
+              <h3>Exposure</h3>
+              <div class="row" id="exp-mode-row">
+                <button id="exp-auto" type="button">Auto</button>
+                <button id="exp-manual" type="button">Manual</button>
+              </div>
+              <div class="field" id="exp-time-row">
+                <label for="exp-time">Exposure Time</label>
+                <input id="exp-time" type="range" min="0" max="1000" step="1">
+                <span id="exp-time-value" class="value"></span>
+              </div>
+              <div class="field" id="exp-comp-row">
+                <label for="exp-comp">Exposure Compensation</label>
+                <input id="exp-comp" type="range">
+                <span id="exp-comp-value" class="value"></span>
+              </div>
+              <p id="exp-note" class="note" hidden></p>
+            </div>
+          </section>
+
+          <section>
+            <h2>Console</h2>
+            <div id="log"></div>
+            <div class="row" style="margin-top:8px">
+              <input id="repl" class="grow" type="text" placeholder="Send Gcode" autocomplete="off" spellcheck="false">
+              <button id="repl-send" type="button">Send</button>
+              <button id="log-clear" type="button">Clear</button>
+            </div>
+          </section>
+        </div>
+
+        <div>
+          <section>
+            <h2>Motion</h2>
+            <div class="row">
+              <button id="home-all" type="button">Home All</button>
+              <button data-gcode="G28 X" type="button">Home X</button>
+              <button data-gcode="G28 Y" type="button">Home Y</button>
+              <button data-gcode="G28 Z" type="button">Home Z</button>
+            </div>
+            <div class="row">
+              <label>Step in mm</label>
+              <span id="steps">
+                <button data-step="0.1" type="button">0.1</button>
+                <button data-step="1" type="button">1</button>
+                <button data-step="10" class="on" type="button">10</button>
+                <button data-step="100" type="button">100</button>
+              </span>
+            </div>
+            <div class="jog">
+              <div class="pad">
+                <span></span><button data-jog="Y" data-dir="1" type="button">Y+</button><span></span>
+                <button data-jog="X" data-dir="-1" type="button">X-</button><span></span><button data-jog="X" data-dir="1" type="button">X+</button>
+                <span></span><button data-jog="Y" data-dir="-1" type="button">Y-</button><span></span>
+              </div>
+              <div class="zpad">
+                <button data-jog="Z" data-dir="1" type="button">Z+</button>
+                <span></span>
+                <button data-jog="Z" data-dir="-1" type="button">Z-</button>
+              </div>
+            </div>
+            <p class="note">Arrow keys jog X and Y. Page Up and Page Down jog Z.</p>
+            <div class="pos">
+              <span>X <span id="pos-x" class="value">?</span></span>
+              <span>Y <span id="pos-y" class="value">?</span></span>
+              <span>Z <span id="pos-z" class="value">?</span></span>
+              <span>A <span id="pos-a" class="value">?</span></span>
+              <span>B <span id="pos-b" class="value">?</span></span>
+            </div>
+            <div class="row">
+              <label>Go to X</label><input id="goto-x" type="number" step="0.1">
+              <label>Y</label><input id="goto-y" type="number" step="0.1">
+              <button id="goto" type="button">Go</button>
+            </div>
+            <div class="row">
+              <button data-gcode="G0 X10 Y10" type="button">Jog Min</button>
+              <button data-gcode="G0 X400 Y400" type="button">Jog Max</button>
+              <button data-gcode="M18" type="button">Disable Steppers</button>
+            </div>
+
+            <h3>Nozzle Rotation</h3>
+            <div class="row">
+              <label>Step in degrees</label>
+              <span id="rsteps">
+                <button data-rstep="1" type="button">1</button>
+                <button data-rstep="15" class="on" type="button">15</button>
+                <button data-rstep="90" type="button">90</button>
+              </span>
+            </div>
+            <div class="row">
+              <label style="width:50px">Left</label>
+              <button data-rot="A" data-dir="-1" type="button">A-</button>
+              <button data-rot="A" data-dir="1" type="button">A+</button>
+              <label style="width:50px;margin-left:16px">Right</label>
+              <button data-rot="B" data-dir="-1" type="button">B-</button>
+              <button data-rot="B" data-dir="1" type="button">B+</button>
+            </div>
+          </section>
+
+          <section>
+            <h2>Lights</h2>
+            <div class="row">
+              <button id="light-on" type="button">Ring Lights On</button>
+              <button id="light-off" type="button">Ring Lights Off</button>
+            </div>
+            <div class="field">
+              <label for="light-level">Brightness</label>
+              <input id="light-level" type="range" min="0" max="255" step="1" value="255">
+              <span id="light-level-value" class="value">255</span>
+            </div>
+          </section>
+
+          <section>
+            <h2>Air and Vacuum</h2>
+            <div class="row">
+              <label style="width:50px">Left</label>
+              <button id="left-air-on" type="button">Air On</button>
+              <button id="left-air-off" type="button">Air Off</button>
+              <button id="left-vac" type="button">Read Vac</button>
+              <span id="left-vac-value" class="value"></span>
+            </div>
+            <div class="row">
+              <label style="width:50px">Right</label>
+              <button id="right-air-on" type="button">Air On</button>
+              <button id="right-air-off" type="button">Air Off</button>
+              <button id="right-vac" type="button">Read Vac</button>
+              <span id="right-vac-value" class="value"></span>
+            </div>
+          </section>
+
+          <section>
+            <h2>Tests</h2>
+            <div class="row">
+              <button id="test-tmc" type="button">Test TMC Drivers</button>
+              <button id="test-vac" type="button">Test Vacuum Sensors</button>
+            </div>
+            <p id="test-result" class="result"></p>
+            <div class="row"><button id="test-download" type="button" hidden>Download Report</button></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="wide">
+        <h2>Feeders</h2>
+        <div class="row">
+          <button id="feeder-scan" type="button">Scan</button>
+          <label style="margin-left:16px">Feed distance in mm</label>
+          <input id="feed-mm" type="number" min="0.1" max="25.5" step="0.1" value="4">
+          <button id="more-controls" type="button" style="margin-left:16px">More Controls</button>
+          <span id="feeder-status" class="note"></span>
+        </div>
+        <table id="feeder-table" hidden>
+          <thead><tr><th>Address</th><th>UUID</th><th>Firmware</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+
+        <h3>Program Slots</h3>
+        <p class="note">Remove every feeder from the machine. Insert one feeder into the slot to program, enter the address for that slot, and press Program. Remove the feeder before programming the next slot.</p>
+        <div class="row">
+          <label>Slot address</label>
+          <input id="prog-address" type="number" min="1" max="254" value="1">
+          <button id="prog-go" type="button">Program</button>
+          <span id="prog-status" class="note"></span>
+        </div>
+
+        <div id="more" class="panes" hidden>
+          <div>
+            <h3>Unicast</h3>
+            <div class="row">
+              <select id="uni-command" class="grow">
+                <option value="GET_ID">Get Feeder ID</option>
+                <option value="INITIALIZE">Initialize Feeder</option>
+                <option value="GET_VERSION">Get Version</option>
+                <option value="MOVE_FEED_FORWARD">Move Feed Forward</option>
+                <option value="MOVE_FEED_BACKWARD">Move Feed Backward</option>
+                <option value="MOVE_FEED_STATUS">Move Feed Status</option>
+                <option value="VENDOR_OPTIONS">Vendor Options</option>
+              </select>
+              <label>To address</label>
+              <input id="uni-to" type="number" min="1" max="254" value="1">
+            </div>
+            <div class="row">
+              <input id="uni-payload" class="grow" type="text" placeholder="Payload in hex" hidden>
+              <button id="uni-send" type="button">Send</button>
+            </div>
+            <p id="uni-result" class="result"></p>
+          </div>
+          <div>
+            <h3>Broadcast</h3>
+            <div class="row">
+              <select id="broad-command" class="grow">
+                <option value="GET_FEEDER_ADDRESS">Get Feeder Address</option>
+                <option value="IDENTIFY_FEEDER">Identify Feeder</option>
+                <option value="PROGRAM_FEEDER_FLOOR">Program Feeder Floor</option>
+                <option value="UNINITIALIZED_FEEDERS_RESPOND">Uninitialized Feeders Respond</option>
+              </select>
+            </div>
+            <div class="row">
+              <input id="broad-uuid" class="grow" type="text" placeholder="UUID in hex">
+              <input id="broad-address" type="number" min="1" max="254" placeholder="Address" hidden>
+              <button id="broad-send" type="button">Send</button>
+            </div>
+            <p id="broad-result" class="result"></p>
+          </div>
+          <div>
+            <h3>Custom Packet</h3>
+            <div class="row">
+              <input id="custom-to" type="text" placeholder="To address" style="width:110px">
+              <input id="custom-command" type="text" placeholder="Command" style="width:110px">
+              <input id="custom-payload" class="grow" type="text" placeholder="Payload in hex">
+              <button id="custom-send" type="button">Send</button>
+            </div>
+            <p class="note">Address and command accept decimal, or hex written like 0xBF.</p>
+            <p id="custom-result" class="result"></p>
+          </div>
+          <div>
+            <h3>CRC Tool</h3>
+            <div class="row">
+              <input id="calc-to" type="text" placeholder="To" style="width:80px">
+              <input id="calc-from" type="text" placeholder="From" style="width:80px">
+              <input id="calc-id" type="text" placeholder="Packet ID" style="width:100px">
+              <input id="calc-command" type="text" placeholder="Command" style="width:100px">
+            </div>
+            <div class="row">
+              <input id="calc-payload" class="grow" type="text" placeholder="Payload in hex">
+              <button id="calc-go" type="button">Calculate</button>
+            </div>
+            <p id="calc-result" class="result"></p>
+          </div>
+          <div>
+            <h3>Flash at 50</h3>
+            <div class="row">
+              <button id="flash-fifty" type="button">Flash</button>
+              <span id="flash-result" class="note"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------------------------------------------------------------- Console
+  const logEl = $("log");
+  function log(text, sent) {
+    const p = document.createElement("div");
+    const t = new Date();
+    const stamp = t.toTimeString().slice(0, 8) + "." + String(t.getMilliseconds()).padStart(3, "0");
+    p.textContent = stamp + (sent ? "  >  " : "  <  ") + text;
+    if (sent) p.className = "tx";
+    logEl.appendChild(p);
+    while (logEl.childElementCount > 800) logEl.firstChild.remove();
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  // ---------------------------------------------------------------- Serial
+  // Every command goes through one queue. A command is finished when Marlin answers "ok" or the timeout passes.
+  const BOOT = ["G90",
+    "M260 A112 B1 S1", "M260 A109", "M260 B48", "M260 B27", "M260 S1",
+    "M260 A112 B2 S1", "M260 A109", "M260 B48", "M260 B27", "M260 S1",
+    "G0 F35000"];
+  const enc = new TextEncoder();
+  let port = null, reader = null, waiter = null, queue = Promise.resolve(), closing = false;
+
+  function connected() { return !!(port && port.writable); }
+  function setStatus(text) { $("serial-status").textContent = text || ""; }
+
+  async function connect() {
+    if (!navigator.serial) { setStatus("This browser has no Web Serial. Use Chrome or Edge."); return; }
+    let p;
+    try { p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x0483 }] }); }
+    catch (e) { return; }
+    try {
+      await p.open({ baudRate: 115200, bufferSize: 4096, dataBits: 8, flowControl: "none", parity: "none", stopBits: 1 });
+    } catch (e) { setStatus("Could not open the port: " + e.message); return; }
+    port = p; closing = false;
+    setStatus("");
+    $("connect").textContent = "Disconnect";
+    $("connect").classList.remove("primary");
+    listen();
+    for (const line of BOOT) await send(line);
+    await readPosition();
+  }
+
+  async function disconnect() {
+    closing = true;
+    try { if (reader) await reader.cancel(); } catch (e) {}
+    try { if (port) await port.close(); } catch (e) {}
+    dropped("");
+  }
+
+  function dropped(message) {
+    port = null; reader = null;
+    if (waiter) { const w = waiter; waiter = null; w.done(false); }
+    $("connect").textContent = "Connect LumenPnP";
+    $("connect").classList.add("primary");
+    setStatus(message);
+  }
+
+  async function listen() {
+    const dec = new TextDecoder();
+    let buf = "";
+    const p = port;
+    try {
+      while (p.readable && !closing) {
+        reader = p.readable.getReader();
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let i;
+            while ((i = buf.indexOf("\n")) !== -1) {
+              const line = buf.slice(0, i).replace(/\r$/, "");
+              buf = buf.slice(i + 1);
+              if (line.length) onLine(line);
+            }
+          }
+        } finally { reader.releaseLock(); }
+        if (closing) break;
+      }
+    } catch (e) {}
+    if (port === p && !closing) dropped("The LumenPnP disconnected.");
+  }
+
+  const listeners = new Set();
+  function onLine(line) {
+    log(line, false);
+    for (const fn of listeners) fn(line);
+    if (waiter) {
+      waiter.lines.push(line);
+      if (/^ok\b/.test(line)) { const w = waiter; waiter = null; w.done(true); }
+    }
+  }
+
+  // Sends one line and resolves with { ok, lines } once Marlin answers "ok".
+  function send(line, timeout = 3000) {
+    const job = queue.then(async () => {
+      if (!connected()) { setStatus("Connect to a LumenPnP first."); return { ok: false, lines: [] }; }
+      const lines = [];
+      const result = new Promise(resolve => {
+        const timer = setTimeout(() => { if (waiter && waiter.lines === lines) waiter = null; resolve(false); }, timeout);
+        waiter = { lines, done: ok => { clearTimeout(timer); resolve(ok); } };
+      });
+      try {
+        const writer = port.writable.getWriter();
+        try { await writer.write(enc.encode(line + "\n")); } finally { writer.releaseLock(); }
+        log(line, true);
+      } catch (e) {
+        if (waiter && waiter.lines === lines) waiter.done(false);
+        waiter = null;
+        return { ok: false, lines };
+      }
+      const ok = await result;
+      return { ok, lines };
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  // Sends one line and returns the first reply line that matches the pattern.
+  // Marlin normally prints the reply before "ok". A short grace period covers a reply that arrives just after it.
+  async function ask(line, pattern, timeout = 3000) {
+    let late = null;
+    const catcher = l => { const m = l.match(pattern); if (m && !late) late = m; };
+    listeners.add(catcher);
+    try {
+      const r = await send(line, timeout);
+      for (const l of r.lines) { const m = l.match(pattern); if (m) return m; }
+      const end = Date.now() + 250;
+      while (!late && Date.now() < end) await sleep(10);
+      return late;
+    } finally { listeners.delete(catcher); }
+  }
+
+  $("connect").addEventListener("click", () => { connected() ? disconnect() : connect(); });
+  if (navigator.serial) navigator.serial.addEventListener("disconnect", e => {
+    if (port && e.target === port) dropped("The LumenPnP disconnected.");
+  });
+
+  // Gcode entry with history on the up and down arrows.
+  const history = [""]; let historyIndex = 0;
+  function sendRepl() {
+    const v = $("repl").value.trim();
+    if (!v) return;
+    history.splice(1, 0, v); historyIndex = 0;
+    $("repl").value = "";
+    send(v, 30000);
+  }
+  $("repl-send").addEventListener("click", sendRepl);
+  $("repl").addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); sendRepl(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); if (historyIndex < history.length - 1) $("repl").value = history[++historyIndex]; }
+    else if (e.key === "ArrowDown") { e.preventDefault(); if (historyIndex > 0) $("repl").value = history[--historyIndex]; }
+  });
+  $("log-clear").addEventListener("click", () => { logEl.textContent = ""; });
+
+  // ---------------------------------------------------------------- Motion
+  let step = 10, rstep = 15, jogging = false;
+
+  async function readPosition() {
+    const m = await ask("M114", /X:(-?[\d.]+)\s+Y:(-?[\d.]+)\s+Z:(-?[\d.]+)(?:\s+A:(-?[\d.]+))?(?:\s+B:(-?[\d.]+))?/);
+    if (!m) return;
+    $("pos-x").textContent = m[1]; $("pos-y").textContent = m[2]; $("pos-z").textContent = m[3];
+    $("pos-a").textContent = m[4] ?? "?"; $("pos-b").textContent = m[5] ?? "?";
+  }
+
+  // A relative move, then back to absolute mode so typed Gcode behaves as expected.
+  async function jog(axis, distance) {
+    if (jogging) return;
+    if (!connected()) { setStatus("Connect to a LumenPnP first."); return; }
+    jogging = true;
+    try {
+      await send("G91");
+      await send("G0 " + axis + distance, 30000);
+      await send("G90");
+      await readPosition();
+    } finally { jogging = false; }
+  }
+
+  async function move(gcode) {
+    await send(gcode, 60000);
+    if (/^G/.test(gcode)) await readPosition();
+  }
+
+  function pickOne(containerId, attr, set) {
+    $(containerId).addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      for (const o of $(containerId).querySelectorAll("button")) o.classList.toggle("on", o === b);
+      set(parseFloat(b.dataset[attr]));
+    });
+  }
+  pickOne("steps", "step", v => { step = v; });
+  pickOne("rsteps", "rstep", v => { rstep = v; });
+
+  document.querySelectorAll("[data-jog]").forEach(b => b.addEventListener("click", () => jog(b.dataset.jog, step * Number(b.dataset.dir))));
+  document.querySelectorAll("[data-rot]").forEach(b => b.addEventListener("click", () => jog(b.dataset.rot, rstep * Number(b.dataset.dir))));
+  document.querySelectorAll("[data-gcode]").forEach(b => b.addEventListener("click", () => move(b.dataset.gcode)));
+  $("home-all").addEventListener("click", () => move("G28"));
+  $("goto").addEventListener("click", () => {
+    const x = $("goto-x").value, y = $("goto-y").value;
+    if (x === "" && y === "") return;
+    move("G0" + (x !== "" ? " X" + Number(x) : "") + (y !== "" ? " Y" + Number(y) : ""));
+  });
+
+  const KEYS = { ArrowLeft: ["X", -1], ArrowRight: ["X", 1], ArrowUp: ["Y", 1], ArrowDown: ["Y", -1], PageUp: ["Z", 1], PageDown: ["Z", -1] };
+  document.addEventListener("keydown", e => {
+    const k = KEYS[e.key];
+    if (!k || !connected() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    e.preventDefault();
+    jog(k[0], step * k[1]);
+  });
+
+  // ---------------------------------------------------------------- Lights, air, vacuum
+  const lightOn = () => send("M150 P" + $("light-level").value + " R255 U255 B255");
+  $("light-on").addEventListener("click", lightOn);
+  $("light-off").addEventListener("click", () => send("M150 P0"));
+  $("light-level").addEventListener("input", () => { $("light-level-value").textContent = $("light-level").value; });
+  $("light-level").addEventListener("change", lightOn);
+
+  const sendAll = async lines => { for (const l of lines) await send(l); };
+  $("left-air-on").addEventListener("click", () => sendAll(["M106", "M106 P1 S255"]));
+  $("left-air-off").addEventListener("click", () => sendAll(["M107", "M107 P1"]));
+  $("right-air-on").addEventListener("click", () => sendAll(["M106 P2 S255", "M106 P3 S255"]));
+  $("right-air-off").addEventListener("click", () => sendAll(["M107 P2", "M107 P3"]));
+
+  // Reads the 24 bit pressure value from the vacuum sensor behind I2C mux channel 1 (left) or 2 (right).
+  async function readVac(channel, report) {
+    await send("M260 A112 B" + channel + " S1");
+    const bytes = [];
+    for (const [reg, name] of [[6, "MSB"], [7, "CSB"], [8, "LSB"]]) {
+      await send("M260 A109 B" + reg + " S1");
+      const m = await ask("M261 A109 B1 S1", /data:(..)/);
+      if (!m) return null;
+      bytes.push(m[1]);
+      if (report) report.push(name + " - " + m[1]);
+    }
+    let v = parseInt(bytes.join(""), 16);
+    if (Number.isNaN(v)) return null;
+    if (v & (1 << 23)) v -= 2 ** 24;
+    return v;
+  }
+  async function showVac(channel, id) {
+    if (!connected()) { setStatus("Connect to a LumenPnP first."); return; }
+    const v = await readVac(channel);
+    $(id).textContent = v === null ? "No reply" : String(v);
+  }
+  $("left-vac").addEventListener("click", () => showVac(1, "left-vac-value"));
+  $("right-vac").addEventListener("click", () => showVac(2, "right-vac-value"));
+
+  // ---------------------------------------------------------------- Tests
+  let report = null;
+  function finishTest(name, text, summary) {
+    report = { name: new Date().toISOString() + "-" + name + ".txt", text };
+    $("test-result").textContent = summary;
+    $("test-download").hidden = false;
+  }
+  $("test-download").addEventListener("click", () => {
+    if (!report) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([report.text], { type: "text/plain" }));
+    a.download = report.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  $("test-tmc").addEventListener("click", async () => {
+    if (!connected()) { setStatus("Connect to a LumenPnP first."); return; }
+    $("test-result").textContent = "Running M122.";
+    const r = await send("M122", 10000);
+    finishTest("tmctest", r.lines.join("\n") + "\n", "Stepper driver test finished with " + r.lines.length + " lines of output.");
+  });
+
+  $("test-vac").addEventListener("click", async () => {
+    if (!connected()) { setStatus("Connect to a LumenPnP first."); return; }
+    $("test-result").textContent = "Reading both vacuum sensors.";
+    const out = [], values = {};
+    for (const [channel, side] of [[1, "Left"], [2, "Right"]]) {
+      await sendAll(["M260 A112 B" + channel + " S1", "M260 A109", "M260 B48", "M260 B10", "M260 S1"]);
+      const lines = [];
+      const v = await readVac(channel, lines);
+      for (const l of lines) out.push(side + " " + l);
+      out.push(side + " Val - " + (v === null ? "no reply" : v));
+      values[side] = v === null ? "no reply" : v;
+    }
+    finishTest("vactest", out.join("\n") + "\n", "Left " + values.Left + "\nRight " + values.Right);
+  });
+
+  // ---------------------------------------------------------------- Photon feeders
+  // Each command is [command byte, kind, payload length including the command byte]. A length of 0 means "as long as the payload given".
+  const CMD = {
+    GET_ID: [0x01, "UNICAST", 1],
+    INITIALIZE: [0x02, "UNICAST", 13],
+    GET_VERSION: [0x03, "UNICAST", 1],
+    MOVE_FEED_FORWARD: [0x04, "UNICAST", 2],
+    MOVE_FEED_BACKWARD: [0x05, "UNICAST", 2],
+    MOVE_FEED_STATUS: [0x06, "UNICAST", 1],
+    VENDOR_OPTIONS: [0xbf, "UNICAST", 21],
+    GET_FEEDER_ADDRESS: [0xc0, "BROADCAST", 13],
+    IDENTIFY_FEEDER: [0xc1, "BROADCAST", 13],
+    PROGRAM_FEEDER_FLOOR: [0xc2, "BROADCAST", 14],
+    UNINITIALIZED_FEEDERS_RESPOND: [0xc3, "BROADCAST", 1]
+  };
+  let packetId = 0, photonMissing = false;
+
+  const hex2 = n => n.toString(16).toUpperCase().padStart(2, "0");
+  const toHex = arr => arr.map(hex2).join("");
+  function fromHex(s) {
+    s = String(s).replace(/0x/gi, "").replace(/[^0-9a-f]/gi, "");
+    const out = [];
+    for (let i = 0; i + 1 < s.length; i += 2) out.push(parseInt(s.slice(i, i + 2), 16));
+    return out;
+  }
+  function num(s) { s = String(s).trim(); return /^0x/i.test(s) ? parseInt(s, 16) : parseInt(s, 10); }
+
+  function crc8(data) {
+    let crc = 0;
+    for (const b of data) {
+      crc ^= (b << 8);
+      for (let j = 0; j < 8; j++) {
+        if (crc & 0x8000) crc ^= (0x1070 << 3);
+        crc <<= 1;
+      }
+    }
+    return (crc >> 8) & 0xFF;
+  }
+
+  // Sends one Photon packet through M485. Returns the reply as a byte array:
+  // [to, from, packet id, payload length, crc, status, payload...]. Returns false when there is no valid reply.
+  async function sendPacket(command, address, payload = []) {
+    if (!connected()) { setStatus("Connect to a LumenPnP first."); return false; }
+    if (!Array.isArray(payload)) payload = [payload];
+    const length = command[2] === 0 ? payload.length + 1 : command[2];
+    const id = packetId;
+    packetId = (packetId + 1) & 0xFF;
+    const body = payload.slice(0, length - 1);
+    while (body.length < length - 1) body.push(0);
+    const data = [address & 0xFF, 0x00, id, length, command[0], ...body];
+    data.splice(4, 0, crc8(data));
+
+    const m = await ask("M485 " + toHex(data), /rs485-reply:\s*(\S+)/, 2000);
+    if (!m) { photonMissing = true; return false; }
+    photonMissing = false;
+    if (m[1] === "TIMEOUT") return false;
+    const reply = fromHex(m[1]);
+    if (reply.length < 6) return false;
+    if (crc8(reply.slice(0, 4).concat(reply.slice(5))) !== reply[4]) return false;
+    if (reply[2] !== id) return false;
+    return reply;
+  }
+
+  const NO_PHOTON = "This Marlin did not answer M485. Update to the firmware in the latest LumenPnP release to use Photon feeders.";
+  function describe(reply) {
+    if (reply === false) return photonMissing ? NO_PHOTON : "No valid reply.";
+    return "From: 0x" + hex2(reply[1]) + "\nPacket ID: 0x" + hex2(reply[2]) + "\nPayload Length: 0x" + hex2(reply[3]) +
+      "\nChecksum: 0x" + hex2(reply[4]) + "\nStatus: 0x" + hex2(reply[5]) + "\nPayload: " + reply.slice(6).map(b => "0x" + hex2(b)).join(" ");
+  }
+
+  const feederBody = $("feeder-table").querySelector("tbody");
+  function addFeederRow(address, uuid) {
+    const tr = document.createElement("tr");
+    tr.dataset.address = address; tr.dataset.uuid = uuid;
+    const cell = text => { const td = document.createElement("td"); td.textContent = text; tr.appendChild(td); return td; };
+    cell(address); cell(uuid); cell("").className = "fw";
+    const actions = cell("");
+    for (const [label, action] of [["Identify", "identify"], ["Feed", "feed"], ["FW Version", "firmware"]]) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.dataset.action = action; actions.appendChild(b);
+    }
+    feederBody.appendChild(tr);
+  }
+
+  let scanning = false;
+  $("feeder-scan").addEventListener("click", async () => {
+    if (scanning) return;
+    if (!connected()) { setStatus("Connect to a LumenPnP first."); return; }
+    scanning = true;
+    feederBody.textContent = "";
+    $("feeder-table").hidden = false;
+    const max = 50;
+    let found = 0;
+    for (let a = 1; a <= max && connected(); a++) {
+      $("feeder-status").textContent = "Scanning address " + a + " of " + max + ".";
+      const r = await sendPacket(CMD.GET_ID, a);
+      if (r === false) { if (photonMissing) break; continue; }
+      if (r[5] !== 0) continue;
+      const uuid = r.slice(6, 18);
+      const init = await sendPacket(CMD.INITIALIZE, a, uuid);
+      if (init !== false && init[5] === 0) { addFeederRow(a, toHex(uuid)); found++; }
+    }
+    $("feeder-status").textContent = photonMissing ? NO_PHOTON : "Found " + found + (found === 1 ? " feeder." : " feeders.");
+    scanning = false;
+  });
+
+  async function firmwareVersion(address) {
+    let s = "";
+    for (let page = 0; page < 16; page++) {
+      const r = await sendPacket(CMD.VENDOR_OPTIONS, address, [page]);
+      if (r === false) return page === 0 ? "1.3 or earlier" : s;
+      for (const b of r.slice(6)) if (b >= 32 && b < 127) s += String.fromCharCode(b);
+    }
+    return s.trim();
+  }
+
+  feederBody.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const tr = b.closest("tr"), address = Number(tr.dataset.address);
+    if (b.dataset.action === "identify") await sendPacket(CMD.IDENTIFY_FEEDER, 0xFF, fromHex(tr.dataset.uuid));
+    else if (b.dataset.action === "feed") {
+      const tenths = Math.max(1, Math.min(255, Math.round(Number($("feed-mm").value) * 10) || 40));
+      await sendPacket(CMD.MOVE_FEED_FORWARD, address, [tenths]);
+    }
+    else if (b.dataset.action === "firmware") {
+      tr.querySelector(".fw").textContent = "Reading";
+      tr.querySelector(".fw").textContent = await firmwareVersion(address);
+    }
+  });
+
+  // Programming takes longer than the RS-485 timeout in Marlin, so success is checked by asking the feeder for its address afterwards.
+  $("prog-go").addEventListener("click", async () => {
+    const address = parseInt($("prog-address").value, 10);
+    if (!(address >= 1 && address <= 254)) { $("prog-status").textContent = "Enter an address from 1 to 254."; return; }
+    if (!connected()) { setStatus("Connect to a LumenPnP first."); return; }
+    $("prog-status").textContent = "Programming.";
+    const r = await sendPacket(CMD.UNINITIALIZED_FEEDERS_RESPOND, 0xFF);
+    if (r === false) { $("prog-status").textContent = photonMissing ? NO_PHOTON : "No feeder was detected in an unprogrammed slot."; return; }
+    const uuid = r.slice(6, 18);
+    await sendPacket(CMD.PROGRAM_FEEDER_FLOOR, 0xFF, uuid.concat(address));
+    await sleep(300);
+    const now = await sendPacket(CMD.GET_FEEDER_ADDRESS, 0xFF, uuid);
+    if (now !== false && now[1] === address) {
+      $("prog-status").textContent = "Slot programmed with address " + address + ". Remove the feeder before programming the next slot.";
+      if (address < 254) $("prog-address").value = address + 1;
+    } else $("prog-status").textContent = "Programming failed for address " + address + ".";
+  });
+
+  $("more-controls").addEventListener("click", () => {
+    $("more").hidden = !$("more").hidden;
+    $("more-controls").classList.toggle("on", !$("more").hidden);
+  });
+
+  function syncUnicast() { $("uni-payload").hidden = ["GET_ID", "GET_VERSION", "MOVE_FEED_STATUS"].includes($("uni-command").value); }
+  function syncBroadcast() {
+    const c = $("broad-command").value;
+    $("broad-uuid").hidden = c === "UNINITIALIZED_FEEDERS_RESPOND";
+    $("broad-address").hidden = c !== "PROGRAM_FEEDER_FLOOR";
+  }
+  $("uni-command").addEventListener("change", syncUnicast);
+  $("broad-command").addEventListener("change", syncBroadcast);
+  syncUnicast(); syncBroadcast();
+
+  $("uni-send").addEventListener("click", async () => {
+    const to = parseInt($("uni-to").value, 10);
+    if (!(to >= 0 && to <= 255)) { $("uni-result").textContent = "Enter an address."; return; }
+    $("uni-result").textContent = describe(await sendPacket(CMD[$("uni-command").value], to, fromHex($("uni-payload").value)));
+  });
+  $("broad-send").addEventListener("click", async () => {
+    const c = $("broad-command").value;
+    const payload = fromHex($("broad-uuid").value);
+    if (c === "PROGRAM_FEEDER_FLOOR") {
+      const a = parseInt($("broad-address").value, 10);
+      if (!(a >= 1 && a <= 254)) { $("broad-result").textContent = "Enter an address from 1 to 254."; return; }
+      while (payload.length < 12) payload.push(0);
+      payload.length = 12; payload.push(a);
+    }
+    $("broad-result").textContent = describe(await sendPacket(CMD[c], 0xFF, payload));
+  });
+  $("custom-send").addEventListener("click", async () => {
+    const to = num($("custom-to").value), command = num($("custom-command").value);
+    if (Number.isNaN(to) || Number.isNaN(command)) { $("custom-result").textContent = "Enter a To address and a Command."; return; }
+    $("custom-result").textContent = describe(await sendPacket([command & 0xFF, "CUSTOM", 0], to, fromHex($("custom-payload").value)));
+  });
+  $("calc-go").addEventListener("click", () => {
+    const head = [num($("calc-to").value), num($("calc-from").value), num($("calc-id").value)];
+    const command = num($("calc-command").value);
+    if (head.some(Number.isNaN) || Number.isNaN(command)) { $("calc-result").textContent = "Enter To, From, Packet ID and Command."; return; }
+    const payload = fromHex($("calc-payload").value);
+    const crc = crc8([...head, payload.length + 1, command, ...payload].map(b => b & 0xFF));
+    $("calc-result").textContent = "CRC: 0x" + hex2(crc) + " (" + crc + "), payload length " + (payload.length + 1) + " including the command byte";
+  });
+  $("flash-fifty").addEventListener("click", async () => {
+    const r = await sendPacket(CMD.GET_ID, 50);
+    if (r === false || r[5] !== 0) { $("flash-result").textContent = photonMissing ? NO_PHOTON : "No feeder answered at address 50."; return; }
+    await sendPacket(CMD.IDENTIFY_FEEDER, 0xFF, r.slice(6, 18));
+    $("flash-result").textContent = "Identify sent to the feeder at address 50.";
+  });
+
+  // ---------------------------------------------------------------- Camera
+  let stream = null, track = null, caps = {}, applying = false, pendingExposure = null;
+  const video = $("video");
+
+  function camError(text) { $("cam-error").textContent = text || ""; $("cam-error").hidden = !text; }
+
+  async function startCamera(deviceId) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camError("This browser cannot open a camera from this page."); return; }
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    camError("");
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      });
+    } catch (e) { camError("Could not open the camera: " + e.message); return; }
+    track = stream.getVideoTracks()[0];
+    video.srcObject = stream;
+    track.addEventListener("ended", () => { camError("The camera stopped."); });
+
+    // Camera names are only available after permission is granted, so the list is filled here.
+    const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const current = track.getSettings().deviceId;
+    const sel = $("cam-select");
+    sel.textContent = "";
+    devices.forEach((d, i) => {
+      const o = document.createElement("option");
+      o.value = d.deviceId; o.textContent = d.label || "Camera " + (i + 1); o.selected = d.deviceId === current;
+      sel.appendChild(o);
+    });
+    sel.hidden = false;
+    $("cam-start").textContent = "Restart Camera";
+
+    // Chrome fills in the exposure capabilities a moment after the stream starts.
+    await sleep(600);
+    buildExposure();
+  }
+
+  // The slider runs 0 to 1000 on a log scale, since useful exposure times span several decades.
+  let tMin = 1, tMax = 1, tStep = 1;
+  const sliderToTime = v => {
+    const t = tMin * Math.pow(tMax / tMin, v / 1000);
+    return Math.min(tMax, Math.max(tMin, tMin + Math.round((t - tMin) / tStep) * tStep));
+  };
+  const timeToSlider = t => tMax > tMin ? Math.round(1000 * Math.log(Math.max(t, tMin) / tMin) / Math.log(tMax / tMin)) : 0;
+  // exposureTime is in units of 100 microseconds, the same unit UVC uses.
+  const showTime = t => { $("exp-time-value").textContent = (t / 10).toFixed(t < 100 ? 1 : 0) + " ms"; };
+
+  function buildExposure() {
+    if (!track) return;
+    caps = track.getCapabilities ? track.getCapabilities() : {};
+    const s = track.getSettings();
+    $("cam-info").textContent = s.width && s.height ? s.width + " x " + s.height : "";
+    $("exposure").hidden = false;
+
+    const modes = caps.exposureMode || [];
+    const hasManual = modes.includes("manual"), hasTime = !!caps.exposureTime, hasComp = !!caps.exposureCompensation;
+    $("exp-mode-row").hidden = !hasManual;
+    $("exp-auto").disabled = !modes.includes("continuous");
+    $("exp-time-row").hidden = !hasTime;
+    $("exp-comp-row").hidden = !hasComp;
+    $("exp-note").hidden = hasTime;
+    $("exp-note").textContent = hasTime ? "" : "This camera does not report an exposure time control to this browser, so exposure cannot be set from this page.";
+
+    setModeButtons(s.exposureMode);
+    if (hasTime) {
+      tMin = Math.max(caps.exposureTime.min, 0.0001); tMax = caps.exposureTime.max; tStep = caps.exposureTime.step || 1;
+      const t = s.exposureTime ?? tMin;
+      $("exp-time").value = timeToSlider(t); showTime(t);
+    }
+    if (hasComp) {
+      const c = $("exp-comp");
+      c.min = caps.exposureCompensation.min; c.max = caps.exposureCompensation.max; c.step = caps.exposureCompensation.step || 1;
+      c.value = s.exposureCompensation ?? 0;
+      $("exp-comp-value").textContent = c.value;
+    }
+  }
+
+  function setModeButtons(mode) {
+    $("exp-auto").classList.toggle("on", mode === "continuous");
+    $("exp-manual").classList.toggle("on", mode === "manual");
+  }
+
+  // Only the newest request is kept while one is being applied, so dragging a slider does not queue up stale values.
+  async function applyExposure(constraint) {
+    pendingExposure = constraint;
+    if (applying || !track) return;
+    applying = true;
+    while (pendingExposure) {
+      const c = pendingExposure; pendingExposure = null;
+      try {
+        await track.applyConstraints({ advanced: [c] });
+        camError("");
+      } catch (e) { camError("The camera rejected the exposure setting: " + e.message); }
+    }
+    applying = false;
+    const s = track.getSettings();
+    setModeButtons(s.exposureMode);
+  }
+
+  $("cam-start").addEventListener("click", () => startCamera($("cam-select").hidden ? null : $("cam-select").value));
+  $("cam-select").addEventListener("change", () => startCamera($("cam-select").value));
+  $("cross-toggle").addEventListener("change", () => { $("cross").hidden = !$("cross-toggle").checked; });
+  $("exp-auto").addEventListener("click", () => applyExposure({ exposureMode: "continuous" }));
+  $("exp-manual").addEventListener("click", () => applyExposure({ exposureMode: "manual", exposureTime: sliderToTime(Number($("exp-time").value)) }));
+  $("exp-time").addEventListener("input", () => {
+    const t = sliderToTime(Number($("exp-time").value));
+    showTime(t);
+    applyExposure({ exposureMode: "manual", exposureTime: t });
+  });
+  $("exp-comp").addEventListener("input", () => {
+    $("exp-comp-value").textContent = $("exp-comp").value;
+    applyExposure({ exposureCompensation: Number($("exp-comp").value) });
+  });
+  </script>
+</body>
+</html>
