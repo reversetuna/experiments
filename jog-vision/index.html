@@ -43,6 +43,9 @@
     .field { display: grid; grid-template-columns: 170px minmax(0, 1fr) 90px; gap: 12px; align-items: center; margin-bottom: 8px; font-size: 14px; }
     .field input[type="range"] { width: 100%; }
     .field .value { text-align: right; }
+    details { font-size: 14px; margin-top: 12px; }
+    details summary { cursor: pointer; font-weight: 600; }
+    details pre { margin: 8px 0 0; padding: 12px; border: 1px solid #000; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
 
     /* Jog */
     .jog { display: flex; gap: 32px; align-items: center; margin: 16px 0; }
@@ -111,6 +114,10 @@
                 <span id="exp-comp-value" class="value"></span>
               </div>
               <p id="exp-note" class="note" hidden></p>
+              <details id="caps-box">
+                <summary>Camera Capabilities</summary>
+                <pre id="caps-dump"></pre>
+              </details>
             </div>
           </section>
 
@@ -858,9 +865,14 @@
     sel.hidden = false;
     $("cam-start").textContent = "Restart Camera";
 
-    // Chrome fills in the exposure capabilities a moment after the stream starts.
-    await sleep(600);
-    buildExposure();
+    // Chrome fills in the exposure capabilities a moment after the stream starts, so check a few times.
+    const mine = track;
+    for (const wait of [600, 900, 1500, 2000]) {
+      await sleep(wait);
+      if (track !== mine) return;
+      buildExposure();
+      if (caps.exposureTime) break;
+    }
   }
 
   // The slider runs 0 to 1000 on a log scale, since useful exposure times span several decades.
@@ -887,7 +899,9 @@
     $("exp-time-row").hidden = !hasTime;
     $("exp-comp-row").hidden = !hasComp;
     $("exp-note").hidden = hasTime;
-    $("exp-note").textContent = hasTime ? "" : "This camera does not report an exposure time control to this browser, so exposure cannot be set from this page.";
+    $("exp-note").textContent = hasTime ? "" : "The browser reports no exposure time control for \"" + track.label + "\", so exposure cannot be set from this page. Camera Capabilities below lists everything the browser does report for it.";
+    $("caps-dump").textContent = "Camera: " + track.label + "\n\nCapabilities:\n" + JSON.stringify(caps, null, 2) + "\n\nSettings:\n" + JSON.stringify(s, null, 2);
+    $("caps-box").open = !hasTime;
 
     setModeButtons(s.exposureMode);
     if (hasTime) {
