@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frame Assembly</title>
+  <link rel="stylesheet" href="../assets/base.css">
+  <style>
+    main { padding: 48px 0; max-width: 900px; }
+    main h1 { font-size: 48px; margin-bottom: 24px; }
+    main h2 { font-size: 24px; margin: 56px 0 16px; padding-top: 24px; border-top: 1px solid var(--line); }
+    main p { margin: 0 0 16px; }
+    main ul { margin: 0 0 16px; padding-left: 20px; }
+    main li { margin: 6px 0; }
+    main li ul { margin: 6px 0 0; }
+    main img { display: block; width: 100%; height: auto; margin: 16px 0 8px; }
+    main code { font-family: inherit; font-weight: 600; background: #efefef; padding: 1px 5px; white-space: nowrap; }
+    main table { margin: 0 0 16px; }
+    main td:last-child, main th:last-child { text-align: right; }
+    .admonition { border: 1px solid #000; padding: 12px 16px; margin: 0 0 24px; }
+    .admonition p { margin: 0; }
+    .admonition .admonition-title { font-weight: 700; margin-bottom: 4px; }
+    .admonition .admonition-title:only-child { font-weight: 400; margin-bottom: 0; }
+    li .admonition { margin: 12px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="bar">
+      <a href="../">Back to all</a>
+    </header>
+
+    <main>
+<h1>Frame Assembly</h1>
+<div class="admonition note">
+<p class="admonition-title">Draft</p>
+<p>The assembly order and the fasteners on this page are assumed. They have not been checked on a real build.</p>
+</div>
+<h2>Intro</h2>
+<p>The purpose of this work instruction is to explain the assembly process for the frame. The frame is the <code>work-plate</code>, the four extrusions around it, the two Y linear rails, and the two Y motors.</p>
+<p>Left and right are named from the front of the machine. The Y motors are at the back.</p>
+<p><img src="img/00-overview.png" alt="The assembled frame with each part labeled" width="1600" height="1000" loading="lazy"></p>
+<h2>Parts</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Quantity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>work-plate</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>vslot-extrusion-20mmx80mmx600mm</code></td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>vslot-extrusion-20mmx20mmx600mm</code></td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>MGN12-600mm</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>MGN12H-550mm</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>y-gantry-endcap</code></td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>y-motor-mounting-bracket</code></td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>y-motor-mounting-plate</code></td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>NEMA17-stepper</code></td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<h2>Mount Y Extrusions</h2>
+<ul>
+<li>Place the <code>work-plate</code> on the bench with the bent flanges pointing down</li>
+<li>Stand a <code>vslot-extrusion-20mmx80mmx600mm</code> on the left edge of the <code>work-plate</code>, with the 80 mm side vertical<ul>
+<li>The outer face of the extrusion is flush with the edge of the <code>work-plate</code></li>
+<li>The extrusion overhangs the <code>work-plate</code> by 40 mm at the front and 40 mm at the back</li>
+</ul>
+</li>
+<li>Fasten the extrusion from below through the holes along the edge of the <code>work-plate</code> with <code>M5x8-bolt</code> and <code>M5-t-nut</code></li>
+<li>Repeat for the right edge</li>
+</ul>
+<p><img src="img/01-y-extrusions.png" alt="The two 20x80 extrusions above the work plate" width="1600" height="1000" loading="lazy"></p>
+<h2>Add Front And Back Extrusions</h2>
+<ul>
+<li>Slide a <code>vslot-extrusion-20mmx20mmx600mm</code> under the front ends of the two Y extrusions until it touches the front edge of the <code>work-plate</code><ul>
+<li>The top of the extrusion is level with the top of the <code>work-plate</code></li>
+</ul>
+</li>
+<li>Fasten each end to the Y extrusion above it with an <code>M5x25-bolt</code> and <code>M5-t-nut</code></li>
+<li>Repeat at the back with the second <code>vslot-extrusion-20mmx20mmx600mm</code></li>
+</ul>
+<p><img src="img/02-crossbars.png" alt="The front and back 20x20 extrusions next to the frame" width="1600" height="1000" loading="lazy"></p>
+<h2>Install Linear Rails</h2>
+<ul>
+<li>Place the <code>MGN12-600mm</code> rail on top of the left Y extrusion, centered over the top slot</li>
+<li>Place the <code>MGN12H-550mm</code> rail on top of the right Y extrusion</li>
+<li>
+<p>Fasten each rail with an <code>M3x8-bolt</code> and <code>M3-t-nut</code> in every hole. Leave the bolts loose for now</p>
+<div class="admonition info">
+<p class="admonition-title">The rails are tightened later, after the X gantry is installed, so the two rails end up parallel.</p>
+</div>
+</li>
+</ul>
+<p><img src="img/03-linear-rails.png" alt="The two linear rails above the Y extrusions" width="1600" height="1000" loading="lazy"></p>
+<h2>Install Y Gantry Endcaps</h2>
+<ul>
+<li>Slide a <code>y-gantry-endcap</code> over the front end of the left Y extrusion<ul>
+<li>The endcap covers the top half of the end of the extrusion</li>
+</ul>
+</li>
+<li>Fasten the endcap with an <code>M5x10-bolt</code> through the hole in its front face</li>
+<li>Repeat on the right Y extrusion</li>
+</ul>
+<p><img src="img/04-endcap.png" alt="The Y gantry endcap in front of the left Y extrusion" width="1600" height="1000" loading="lazy"></p>
+<h2>Install Y Motor Mounts</h2>
+<ul>
+<li>Place a <code>y-motor-mounting-bracket</code> against the outer face of the left Y extrusion, flush with the back end</li>
+<li>Fasten the bracket to the side slots of the extrusion with 2x <code>M5x16-bolt</code> and <code>M5-t-nut</code></li>
+<li>Place a <code>y-motor-mounting-plate</code> against the back end of the extrusion, with the motor opening on top and the flange pointing down</li>
+<li>Fasten the flange of the plate to the back face of the bracket with 2x <code>M3x8-bolt</code></li>
+<li>Repeat on the right Y extrusion</li>
+</ul>
+<p><img src="img/05-motor-mount.png" alt="The Y motor mounting bracket and plate next to the back end of the left Y extrusion" width="1600" height="1000" loading="lazy"></p>
+<h2>Install Y Motors</h2>
+<ul>
+<li>Lift a <code>NEMA17-stepper</code> up into the <code>y-motor-mounting-plate</code> from below, with the shaft pointing up through the opening<ul>
+<li>The connector on the motor faces away from the <code>work-plate</code></li>
+</ul>
+</li>
+<li>Fasten the motor to the plate from above with 4x <code>M3x8-bolt</code></li>
+<li>Repeat on the right side</li>
+</ul>
+<p><img src="img/06-motor.png" alt="The stepper motor below the Y motor mounting plate" width="1600" height="1000" loading="lazy"></p>
+<h2>Quality Checks</h2>
+<ul>
+<li>Both Y extrusions are flush with the left and right edges of the <code>work-plate</code></li>
+<li>Each Y extrusion overhangs the <code>work-plate</code> by 40 mm at the front and at the back</li>
+<li>The front and back extrusions touch the edges of the <code>work-plate</code> and sit level with its top</li>
+<li>Both motor shafts point up</li>
+<li>The completed frame matches the image shown below</li>
+</ul>
+<p><img src="img/07-finished.png" alt="The completed frame seen from the back" width="1600" height="1000" loading="lazy"></p>
+    </main>
+  </div>
+</body>
+</html>
