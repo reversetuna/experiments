@@ -144,7 +144,7 @@
           <li>A part fits when its diagonal plus the part offset on both sides is inside the view. Part sizes are nominal and include leads.</li>
           <li>The Common Parts percentage is the share of the listed packages that fit, from 01005 chips up to 27 mm BGAs. Every package counts the same, however often it is used. 85% or more counts as good, and under 60% counts as a problem.</li>
           <li>Reflections are the worst case. The part is treated as a perfect flat mirror and the LEDs as bare emitters. A diffuser makes a reflection dimmer and softer, but also wider, so enter the diameters of the lit diffuser edges if you use one.</li>
-          <li>The side light is a ring of LEDs facing inward. It counts as dark field when its light reaches the part center at under 45 degrees from the part surface.</li>
+          <li>The side light is a ring of LEDs facing inward. Its height is how tall the lit band is, centered on its distance to the part. It counts as dark field when light from every part of the band reaches the part center at under 45 degrees from the part surface.</li>
           <li>The part is drawn as a square whose diagonal is the part diameter. The lens is treated as a single point on the optical axis.</li>
           <li>In the full frame, the part offset pushes the part toward the top edge, which is the worst direction. A square part reaches its full diagonal only when a corner points at that edge, so a part larger than the frame height still fits at some rotations. Part Fit is marginal when it clips at some rotations and a problem when it clips at all of them.</li>
           <li>Surface tilt covers a part that hangs at an angle on the nozzle. The reflection checks take every tilt from zero up to the value entered, in any direction.</li>
@@ -169,6 +169,7 @@
       { group: "Side Light" },
       { id: "sd", label: "Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 60 },
       { id: "sh", label: "Distance To Part", unit: "mm", min: 0.5, max: 100, step: 0.5, def: 10 },
+      { id: "sband", label: "Height", unit: "mm", min: 0, max: 40, step: 0.5, def: 5 },
       { id: "beam", label: "Beam Angle", unit: "deg", min: 10, max: 180, step: 1, def: 120 },
       { group: "Part" },
       { id: "part", label: "Diameter", unit: "mm", min: 0.2, max: 120, step: 0.1, def: 20 },
@@ -320,10 +321,12 @@
       c.rs = s.sd / 2; c.hs = s.sh; c.beam = s.beam; c.ubeam = s.ubeam;
 
       c.upPts = [[c.rMin, c.h], [c.rMax, c.h]];
-      c.sidePts = [[c.rs, c.hs], [c.rs, c.hs]];
+      // The side light is a lit band standing on edge, centered at its distance from the part.
+      c.sNear = Math.max(0.2, c.hs - s.sband / 2); c.sFar = c.hs + s.sband / 2;
+      c.sidePts = [[c.rs, c.sNear], [c.rs, c.sFar]];
       c.sideR = c.rs;
       c.up = reflection(c.upPts, c); c.up.cone = coneAt(c.h, c);
-      c.side = reflection(c.sidePts, c); c.side.cone = coneAt(c.hs, c);
+      c.side = reflection(c.sidePts, c); c.side.cone = coneAt(c.sNear, c);
 
       c.upElevLow = Math.atan2(c.h, c.rMax) * 180 / Math.PI;
       c.upElevHigh = c.rMin > 0 ? Math.atan2(c.h, c.rMin) * 180 / Math.PI : 90;
@@ -331,7 +334,10 @@
       c.upFacetLow = Math.atan2(c.rMin, c.h) / 2 * 180 / Math.PI;
       c.upFacetHigh = Math.atan2(c.rMax, c.h) / 2 * 180 / Math.PI;
       c.sideElev = Math.atan2(c.hs, c.rs) * 180 / Math.PI;
-      c.sideFacet = Math.atan2(c.rs, c.hs) / 2 * 180 / Math.PI;
+      c.sideElevLow = Math.atan2(c.sNear, c.rs) * 180 / Math.PI;
+      c.sideElevHigh = Math.atan2(c.sFar, c.rs) * 180 / Math.PI;
+      c.sideFacetLow = Math.atan2(c.rs, c.sFar) / 2 * 180 / Math.PI;
+      c.sideFacetHigh = Math.atan2(c.rs, c.sNear) / 2 * 180 / Math.PI;
       c.fitDia = Math.max(0, 2 * (c.Rv - c.e));  // largest part diagonal that fits
       c.partFits = s.part <= c.fitDia + 1e-9;
       c.rot = s.rot;
@@ -408,9 +414,9 @@
       var sideBad = [], sideWarn = [];
       if (c.side.hit) sideBad.push("It reflects off a flat part starting " + mm(2 * c.side.zoneIn) + " across.");
       if (c.sideElev > c.beam / 2) sideBad.push("The part center is " + deg(c.sideElev) + " off the LED axis, outside the beam.");
-      if (c.sideElev >= 45) sideWarn.push("The light arrives at " + deg(c.sideElev) + " from the part surface, which is not dark field.");
+      if (c.sideElevHigh >= 45) sideWarn.push("Its far edge lights the part center at " + deg(c.sideElevHigh) + " from the part surface, which is not dark field.");
       add(sideBad.length ? "bad" : sideWarn.length ? "warn" : "good", "Side Light",
-        sideBad.concat(sideWarn).join(" ") || "Light reaches the part center at " + deg(c.sideElev) + " from its surface, with no reflection on this part.");
+        sideBad.concat(sideWarn).join(" ") || "Light reaches the part center at " + degRange(c.sideElevLow, c.sideElevHigh) + " from its surface, with no reflection on this part.");
 
       return list;
     }
@@ -419,7 +425,7 @@
       var svg = document.getElementById("side");
       svg.innerHTML = "";
       var half = Math.max(c.upPts[1][0], c.rs, c.e + c.Rp, c.Rv) * 1.14;
-      var depth = Math.max(c.D, c.h, c.hs);
+      var depth = Math.max(c.D, c.h, c.sFar);
       var W = 560, padT = 44, padB = 34;
       var sc = (W / 2 - 8) / half;
       if (padT + depth * sc + padB > 860) sc = (860 - padT - padB) / depth;
@@ -467,7 +473,7 @@
       });
       // Side light: a strip standing on edge, facing inward
       sides.forEach(function (s) {
-        svg.appendChild(el("rect", { x: X(s * c.rs) - (s > 0 ? 0 : 7), y: Y(c.hs) - 9, width: 7, height: 18, rx: 3, fill: BLUE }));
+        svg.appendChild(el("rect", { x: X(s * c.rs) - (s > 0 ? 0 : 7), y: Y(c.sNear) - 2, width: 7, height: Math.max(8, (c.sFar - c.sNear) * sc) + 4, rx: 3, fill: BLUE }));
       });
       // Lens
       svg.appendChild(el("rect", { x: X(0) - 12, y: Y(c.D) - 2, width: 24, height: 12, rx: 3, fill: WHITE }));
@@ -621,12 +627,12 @@
       html += row("Largest Part That Fits", "Diagonal, after the part offset", mm(c.fitDia));
       html += row("Rotations That Clip This Part", "Share of all rotations where a corner leaves the frame", pc(c.clipShare));
       html += row("Up Light Angle", "At the part center, from the part surface", degRange(c.upElevLow, c.upElevHigh));
-      html += row("Side Light Angle", "Under 45 deg is dark field", deg(c.sideElev));
+      html += row("Side Light Angle", "Under 45 deg is dark field", degRange(c.sideElevLow, c.sideElevHigh));
       html += row("Up Light Reflection Zone", "Diameter on a flat part", mm(2 * c.up.zoneIn) + " to " + mm(2 * c.up.zoneOut));
-      html += row("Side Light Reflection Zone", "", mm(2 * c.side.zoneIn));
+      html += row("Side Light Reflection Zone", "", mm(2 * c.side.zoneIn) + " to " + mm(2 * c.side.zoneOut));
       html += row("Largest Reflection Free Part", "Flat part at this offset", (c.up.inView || c.side.inView) ? mm(Math.max(0, 2 * (Math.min(c.up.zoneIn, c.side.zoneIn, c.Rv) - c.e))) : "Whole view");
       html += row("Surface Tilts Lit By Up Light", "Lead bends, ball sides, and chamfers at these tilts look bright", degRange(c.upFacetLow, c.upFacetHigh));
-      html += row("Surface Tilts Lit By Side Light", "", deg(c.sideFacet));
+      html += row("Surface Tilts Lit By Side Light", "", degRange(c.sideFacetLow, c.sideFacetHigh));
       if (c.up.cone !== null) html += row("View Width At Up Light", "The inner opening must be larger", mm(2 * c.up.cone));
       if (c.side.cone !== null) html += row("View Width At Side Light", "The ring must be larger", mm(2 * c.side.cone));
       document.getElementById("results").innerHTML = html;
