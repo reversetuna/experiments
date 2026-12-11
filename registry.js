@@ -34,9 +34,9 @@ window.ENTRIES = [
     category: "Hardware"
   },
   {
-    name: "Ring Light Glint Calculator",
-    path: "glint/",
-    description: "Work out where a ring of LEDs shows up as a reflection on a flat shiny part under a camera, from the ring size and the distances.",
+    name: "Camera Optics Checker",
+    path: "optics/",
+    description: "Check a camera, lens, and ring light setup for small part resolution, parts that do not fit the view, lights blocking the view, and reflections of the lights.",
     category: "Optics"
   }
 ];

@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Camera Optics Checker</title>
+  <link rel="stylesheet" href="../assets/base.css">
+  <style>
+    :root { --green: #a6e0a0; }
+    main { padding: 40px 0; }
+    main h1 { font-size: 40px; margin-bottom: 8px; }
+    .lede { max-width: 72ch; margin-bottom: 32px; }
+
+    .layout { display: grid; grid-template-columns: 300px 1fr; gap: 48px; align-items: start; }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; gap: 32px; } }
+
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .field .row { display: flex; align-items: center; gap: 12px; }
+    .field input[type="range"] { flex: 1; min-width: 0; }
+    .field input[type="number"] { width: 88px; padding: 7px 10px; font-size: 15px; }
+    .field .unit { font-size: 14px; width: 28px; }
+    .group-title { font-size: 20px; font-weight: 800; font-variation-settings: var(--casual); color: var(--blue); margin: 26px 0 14px; padding-top: 20px; border-top: 2px dotted var(--line); }
+    .group-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+    .reset { margin-top: 8px; }
+
+    h2 { font-size: 20px; margin-bottom: 12px; }
+
+    /* Checks: one row per check, all the same weight. */
+    .summary { font-size: 34px; font-weight: 900; line-height: 1.1; font-variation-settings: var(--casual); margin-bottom: 14px; }
+    .summary.bad { color: var(--pink); }
+    .summary.warn { color: var(--yellow); }
+    .summary.good { color: var(--green); }
+    .checks { list-style: none; margin: 0 0 32px; padding: 0; border-top: 2px dotted var(--line); }
+    .checks li { display: grid; grid-template-columns: 110px 190px 1fr; gap: 6px 16px; align-items: baseline; padding: 12px 0; border-bottom: 2px dotted var(--line); }
+    .checks .status { font-weight: 800; font-variation-settings: var(--casual); }
+    .checks .good .status { color: var(--green); }
+    .checks .warn .status { color: var(--yellow); }
+    .checks .bad .status { color: var(--pink); }
+    .checks .name { font-weight: 700; }
+    .checks .why { color: var(--muted); }
+    .checks .bad .why, .checks .warn .why { color: var(--text); }
+    @media (max-width: 620px) { .checks li { grid-template-columns: 100px 1fr; } .checks .why { grid-column: 1 / -1; } }
+
+    .views { display: grid; grid-template-columns: 1.35fr 1fr; gap: 32px; align-items: start; margin-bottom: 32px; }
+    @media (max-width: 620px) { .views { grid-template-columns: 1fr; } }
+    svg { display: block; width: 100%; height: auto; }
+    svg text { font-family: "Recursive", sans-serif; font-variation-settings: var(--casual); font-weight: 600; font-size: 19px; fill: var(--text); }
+
+    .tables { display: grid; grid-template-columns: 1fr; gap: 32px; }
+    table { width: 100%; }
+    td:last-child, th:last-child { text-align: right; white-space: nowrap; }
+    #results td:last-child { font-weight: 700; }
+    td .sub { display: block; font-weight: 400; color: var(--muted); }
+    #parts .no td:last-child { color: var(--pink); font-weight: 700; }
+    .notes { margin-top: 40px; max-width: 78ch; }
+    .notes ul { margin: 0; padding-left: 20px; }
+    .notes li { margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="bar">
+      <a href="../">Back to all</a>
+    </header>
+
+    <main>
+      <h1>Camera Optics Checker</h1>
+      <p class="lede">Set up a camera looking at a part with two ring lights, then see whether small parts get enough pixels, whether large parts fit the view, whether a light blocks the view, and whether a light shows up as a reflection on the part.</p>
+
+      <div class="layout">
+        <form id="inputs" autocomplete="off"></form>
+
+        <div>
+          <div id="summary" class="summary"></div>
+          <ul id="checks" class="checks"></ul>
+
+          <div class="views">
+            <div>
+              <h2>Side View</h2>
+              <svg id="side" role="img" aria-label="Side view of lens, lights, and part"></svg>
+            </div>
+            <div>
+              <h2>Camera View</h2>
+              <svg id="top" role="img" aria-label="What the camera sees, with a magnified 0201 part"></svg>
+            </div>
+          </div>
+
+          <div class="tables">
+            <div>
+              <h2>Numbers</h2>
+              <table id="results"></table>
+            </div>
+            <div>
+              <h2>Common Large Parts</h2>
+              <table id="parts"></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <h2>Assumptions</h2>
+        <ul>
+          <li>The view is a circle as wide as the short side of the image, so a part inside it is fully seen at any rotation. The lens angle is the vertical field of view.</li>
+          <li>An 0201 is 0.6 by 0.3 mm. Under 6 pixels across its short side is flagged as a problem, and under 10 as marginal. These limits are a judgment, not a standard.</li>
+          <li>A part fits when its diagonal plus the part offset on both sides is inside the view. Part sizes are nominal and include leads.</li>
+          <li>Reflections are the worst case. The part is treated as a perfect flat mirror and the LEDs as bare emitters with no diffuser. A diffuser makes a reflection dimmer and softer, but also wider, so enter the diameters of the lit diffuser edges.</li>
+          <li>The side light is a ring of LEDs facing inward. It counts as dark field when its light reaches the part center at under 45 degrees from the part surface.</li>
+          <li>The part is drawn as a square whose diagonal is the part diameter. The lens is treated as a single point on the optical axis.</li>
+          <li>Surface tilt covers a part that hangs at an angle on the nozzle. The reflection checks take every tilt from zero up to the value entered, in any direction.</li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ---------- Inputs ----------
+    var FIELDS = [
+      { group: "Camera" },
+      { id: "D", label: "Lens Distance From Part", unit: "mm", min: 10, max: 300, step: 0.5, def: 67.5 },
+      { id: "fov", label: "Lens Vertical Field Of View", unit: "deg", min: 2, max: 120, step: 0.1, def: 25 },
+      { id: "rows", label: "Image Height", unit: "px", min: 240, max: 4320, step: 1, def: 1080 },
+      { group: "Up Light" },
+      { id: "dmax", label: "LED Ring Outer Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 70 },
+      { id: "dmin", label: "LED Ring Inner Diameter", unit: "mm", min: 0, max: 200, step: 0.5, def: 50 },
+      { id: "h", label: "Ring Distance From Part", unit: "mm", min: 1, max: 200, step: 0.5, def: 45 },
+      { group: "Side Light" },
+      { id: "sd", label: "LED Ring Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 60 },
+      { id: "sh", label: "Ring Distance From Part", unit: "mm", min: 0.5, max: 100, step: 0.5, def: 10 },
+      { id: "beam", label: "LED Beam Angle", unit: "deg", min: 10, max: 180, step: 1, def: 120 },
+      { group: "Part" },
+      { id: "part", label: "Part Diameter", unit: "mm", min: 0.2, max: 120, step: 0.1, def: 20 },
+      { id: "off", label: "Part Offset From Center", unit: "mm", min: 0, max: 20, step: 0.1, def: 1 },
+      { id: "tilt", label: "Surface Tilt", unit: "deg", min: 0, max: 20, step: 0.1, def: 0 }
+    ];
+
+    // Nominal overall sizes including leads: name, diagonal in mm.
+    var PARTS = [
+      ["LQFP-64", 17.0], ["D2PAK", 18.5], ["SOIC-28 Wide", 20.7], ["LQFP-100", 22.6],
+      ["17 mm BGA", 24.0], ["18 mm Electrolytic", 26.9], ["ESP-12F Module", 28.8],
+      ["LQFP-144", 31.1], ["ESP32-WROOM Module", 31.2], ["23 mm BGA", 32.5],
+      ["ESP32-WROVER Module", 36.2], ["LQFP-176", 36.8], ["27 mm BGA", 38.2]
+    ];
+
+    var form = document.getElementById("inputs");
+    var state = {};
+    var params = new URLSearchParams(location.search);
+
+    FIELDS.forEach(function (f) {
+      if (f.group) {
+        var t = document.createElement("div");
+        t.className = "group-title";
+        t.textContent = f.group;
+        form.appendChild(t);
+        return;
+      }
+      var v = parseFloat(params.get(f.id));
+      state[f.id] = isFinite(v) ? v : f.def;
+      var wrap = document.createElement("div");
+      wrap.className = "field";
+      wrap.innerHTML =
+        '<label for="n_' + f.id + '">' + f.label + '</label>' +
+        '<div class="row">' +
+        '<input type="range" id="r_' + f.id + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '" aria-label="' + f.label + '">' +
+        '<input type="number" id="n_' + f.id + '" min="' + f.min + '" step="' + f.step + '">' +
+        '<span class="unit">' + f.unit + '</span>' +
+        '</div>';
+      form.appendChild(wrap);
+      var r = wrap.querySelector('input[type="range"]');
+      var n = wrap.querySelector('input[type="number"]');
+      r.value = state[f.id];
+      n.value = state[f.id];
+      r.addEventListener("input", function () { state[f.id] = parseFloat(r.value); n.value = r.value; update(); });
+      n.addEventListener("input", function () {
+        var x = parseFloat(n.value);
+        if (!isFinite(x) || x <= 0 && f.min > 0) return;
+        state[f.id] = x; r.value = x; update();
+      });
+    });
+
+    var resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "secondary reset";
+    resetBtn.textContent = "Reset";
+    resetBtn.addEventListener("click", function () {
+      FIELDS.forEach(function (f) {
+        if (f.group) return;
+        state[f.id] = f.def;
+        document.getElementById("r_" + f.id).value = f.def;
+        document.getElementById("n_" + f.id).value = f.def;
+      });
+      update();
+    });
+    form.appendChild(resetBtn);
+
+    // ---------- Model ----------
+    // All radii are measured from the optical axis, in the plane of the part.
+    // A mirror facet at radius x, tilted outward by t, reflects the lens toward
+    // a point on a light's plane (h from the part) at radius: x + h * tan(2t + atan(x / D)).
+    function sourceRadius(x, t, h, D) {
+      return x + h * Math.tan(2 * t + Math.atan(x / D));
+    }
+    function solveX(target, t, h, D) {
+      if (sourceRadius(0, t, h, D) >= target) return 0;
+      var lo = 0, hi = 1;
+      while (sourceRadius(hi, t, h, D) < target && hi < 1e5) hi *= 2;
+      for (var i = 0; i < 60; i++) {
+        var mid = (lo + hi) / 2;
+        if (sourceRadius(mid, t, h, D) < target) lo = mid; else hi = mid;
+      }
+      return (lo + hi) / 2;
+    }
+
+    // Reflection of one ring (inner radius rIn, outer rOut, distance h) on the part plane.
+    function reflection(rIn, rOut, h, c) {
+      var zoneIn = solveX(rIn, c.t, h, c.D);
+      var zoneOut = Math.max(zoneIn, solveX(rOut, -c.t, h, c.D));
+      var partIn = Math.max(0, c.e - c.Rp);
+      var partOut = Math.min(c.e + c.Rp, c.Rv);
+      var hit = partOut > zoneIn && partIn < Math.min(zoneOut, c.Rv) && zoneIn < c.Rv;
+      return { zoneIn: zoneIn, zoneOut: zoneOut, hit: hit, inView: zoneIn < c.Rv,
+               cone: h < c.D ? c.Rv * (c.D - h) / c.D : null };
+    }
+
+    function compute(s) {
+      var c = {};
+      c.D = s.D;
+      c.Rv = s.D * Math.tan(Math.min(s.fov, 170) / 2 * Math.PI / 180);
+      c.rows = Math.max(1, s.rows);
+      c.px = 2 * c.Rv / c.rows;                 // mm per pixel at the part
+      c.long0201 = 0.6 / c.px; c.short0201 = 0.3 / c.px;
+      c.t = s.tilt * Math.PI / 180;
+      c.Rp = s.part / 2; c.e = s.off;
+      c.rMax = Math.max(s.dmax, s.dmin) / 2; c.rMin = Math.min(s.dmax, s.dmin) / 2; c.h = s.h;
+      c.rs = s.sd / 2; c.hs = s.sh; c.beam = s.beam;
+      c.up = reflection(c.rMin, c.rMax, c.h, c);
+      c.side = reflection(c.rs, c.rs, c.hs, c);
+      c.upElevLow = Math.atan2(c.h, c.rMax) * 180 / Math.PI;
+      c.upElevHigh = c.rMin > 0 ? Math.atan2(c.h, c.rMin) * 180 / Math.PI : 90;
+      c.upFacetLow = Math.atan2(c.rMin, c.h) / 2 * 180 / Math.PI;
+      c.upFacetHigh = Math.atan2(c.rMax, c.h) / 2 * 180 / Math.PI;
+      c.sideElev = Math.atan2(c.hs, c.rs) * 180 / Math.PI;
+      c.sideFacet = Math.atan2(c.rs, c.hs) / 2 * 180 / Math.PI;
+      c.fitDia = Math.max(0, 2 * (c.Rv - c.e));  // largest part diagonal that fits
+      c.partFits = s.part <= c.fitDia + 1e-9;
+      c.fitCount = PARTS.filter(function (p) { return p[1] <= c.fitDia; }).length;
+      return c;
+    }
+
+    // ---------- Output ----------
+    function mm(x) { return (Math.round(x * 10) / 10).toFixed(1) + " mm"; }
+    function deg(x) { return (Math.round(x * 10) / 10).toFixed(1) + " deg"; }
+    function degRange(a, b) { return deg(a) === deg(b) ? deg(a) : deg(a) + " to " + deg(b); }
+    function px(x) { return x >= 10 ? Math.round(x) : (Math.round(x * 10) / 10); }
+    var NS = "http://www.w3.org/2000/svg";
+    function el(name, attrs, text) {
+      var n = document.createElementNS(NS, name);
+      for (var k in attrs) n.setAttribute(k, attrs[k]);
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+    var WHITE = "#f3f0e6", MUTED = "#a8b9ae", FAINT = "#6f877a", YELLOW = "#f6d868", BLUE = "#93d3ea", PANEL = "#142019";
+
+    function checks(c) {
+      var list = [];
+      function add(level, name, why) { list.push({ level: level, name: name, why: why }); }
+
+      // Resolution on a small part
+      var res = px(c.long0201) + " by " + px(c.short0201) + " pixels on an 0201, at " + Math.round(c.px * 1000) + " microns per pixel.";
+      add(c.short0201 < 6 ? "bad" : c.short0201 < 10 ? "warn" : "good", "0201 Resolution", res);
+
+      // This part fits
+      add(c.partFits ? "good" : "bad", "Part Fit",
+        c.partFits ? "The part and its offset fit inside the " + mm(2 * c.Rv) + " view."
+                   : "The part needs " + mm(2 * (c.Rp + c.e)) + " and the view is " + mm(2 * c.Rv) + ". Each corner is clipped by up to " + mm(c.Rp + c.e - c.Rv) + ".");
+
+      // Common parts
+      var miss = PARTS.length - c.fitCount;
+      add(miss === 0 ? "good" : c.fitCount * 2 < PARTS.length ? "bad" : "warn", "Common Parts",
+        miss === 0 ? "All " + PARTS.length + " listed parts fit." : c.fitCount + " of " + PARTS.length + " listed parts fit. Parts with a diagonal over " + mm(c.fitDia) + " are clipped.");
+
+      // Lights blocking the view
+      var blocks = [];
+      if (c.up.cone !== null && c.rMin < c.up.cone) blocks.push("The up light's inner opening is " + mm(2 * c.rMin) + " and the view is " + mm(2 * c.up.cone) + " wide at that height.");
+      if (c.side.cone !== null && c.rs < c.side.cone) blocks.push("The side light is " + mm(2 * c.rs) + " across and the view is " + mm(2 * c.side.cone) + " wide at that height.");
+      if (c.h >= c.D) blocks.push("The up light is farther from the part than the lens, so the lens may shadow it.");
+      add(blocks.length ? "bad" : "good", "View Clearance", blocks.length ? blocks.join(" ") : "Neither light reaches into the view cone.");
+
+      // Up light reflection
+      add(c.up.hit ? "bad" : "good", "Up Light Reflection",
+        c.up.hit ? "The ring reflects off a flat part starting " + mm(2 * c.up.zoneIn) + " across, and this part reaches " + mm(2 * Math.min(c.e + c.Rp, c.Rv)) + "."
+                 : !c.up.inView ? "The ring's reflection lands outside the view, so no flat part can show it."
+                 : "The ring's reflection starts " + mm(2 * c.up.zoneIn) + " across, outside this part.");
+
+      // Side light
+      var sideBad = [], sideWarn = [];
+      if (c.side.hit) sideBad.push("The ring reflects off a flat part at " + mm(2 * c.side.zoneIn) + " across.");
+      if (c.sideElev > c.beam / 2) sideBad.push("The part center is " + deg(c.sideElev) + " off the LED axis, outside the beam.");
+      if (c.sideElev >= 45) sideWarn.push("The light arrives at " + deg(c.sideElev) + " from the part surface, which is not dark field.");
+      add(sideBad.length ? "bad" : sideWarn.length ? "warn" : "good", "Side Light",
+        sideBad.concat(sideWarn).join(" ") || "Light reaches the part center at " + deg(c.sideElev) + " from its surface, with no reflection on this part.");
+      return list;
+    }
+
+    function drawSide(c) {
+      var svg = document.getElementById("side");
+      svg.innerHTML = "";
+      var half = Math.max(c.rMax, c.rs, c.e + c.Rp, c.Rv) * 1.14;
+      var depth = Math.max(c.D, c.h, c.hs);
+      var W = 560, padT = 44, padB = 34;
+      var sc = (W / 2 - 8) / half;
+      if (padT + depth * sc + padB > 860) sc = (860 - padT - padB) / depth;
+      var H = Math.round(padT + depth * sc + padB);
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      var cx = W / 2;
+      function X(x) { return cx + x * sc; }
+      function Y(d) { return padT + d * sc; }
+      var sides = [-1, 1];
+
+      // View cone, filled faintly so a light reaching into it is easy to see
+      svg.appendChild(el("polygon", { points: X(0) + "," + Y(c.D) + " " + X(-c.Rv) + "," + Y(0) + " " + X(c.Rv) + "," + Y(0), fill: WHITE, "fill-opacity": 0.07 }));
+      sides.forEach(function (s) {
+        svg.appendChild(el("line", { x1: X(0), y1: Y(c.D), x2: X(s * c.Rv), y2: Y(0), stroke: FAINT, "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
+      });
+      svg.appendChild(el("line", { x1: 8, y1: Y(0), x2: W - 8, y2: Y(0), stroke: FAINT, "stroke-width": 1.5 }));
+
+      // Light paths to the part center
+      sides.forEach(function (s) {
+        svg.appendChild(el("line", { x1: X(s * (c.rMin + c.rMax) / 2), y1: Y(c.h), x2: X(0), y2: Y(0), stroke: BLUE, "stroke-width": 1.2, "stroke-opacity": 0.6 }));
+        svg.appendChild(el("line", { x1: X(s * c.rs), y1: Y(c.hs), x2: X(0), y2: Y(0), stroke: BLUE, "stroke-width": 1.2, "stroke-opacity": 0.6 }));
+      });
+
+      // Part
+      svg.appendChild(el("rect", { x: X(c.e - c.Rp), y: Y(0) - 9, width: Math.max(1, 2 * c.Rp * sc), height: 9, rx: 2, fill: WHITE }));
+      // Reflection zones on the part plane
+      [c.up, c.side].forEach(function (z) {
+        sides.forEach(function (s) {
+          var a = Math.min(z.zoneIn, half), b = Math.min(z.zoneOut, half);
+          if (a >= half) return;
+          svg.appendChild(el("rect", { x: X(s > 0 ? a : -b) - (b - a < 0.01 ? 2 : 0), y: Y(0), width: Math.max(4, (b - a) * sc), height: 7, rx: 2, fill: YELLOW }));
+        });
+      });
+      // Up light
+      sides.forEach(function (s) {
+        var a = s * c.rMin, b = s * c.rMax;
+        svg.appendChild(el("rect", { x: X(Math.min(a, b)) - (c.rMax === c.rMin ? 3 : 0), y: Y(c.h) - 3, width: Math.max(6, Math.abs(b - a) * sc), height: 7, rx: 3, fill: BLUE }));
+      });
+      // Side light: a strip standing on edge, facing inward
+      sides.forEach(function (s) {
+        svg.appendChild(el("rect", { x: X(s * c.rs) - (s > 0 ? 0 : 7), y: Y(c.hs) - 9, width: 7, height: 18, rx: 3, fill: BLUE }));
+      });
+      // Lens
+      svg.appendChild(el("rect", { x: X(0) - 12, y: Y(c.D) - 2, width: 24, height: 12, rx: 3, fill: WHITE }));
+
+      svg.appendChild(el("text", { x: X(c.e), y: Y(0) - 18, "text-anchor": "middle" }, "Part"));
+      svg.appendChild(el("text", { x: X(-c.rMax) - 8 < 90 ? X(-c.rMin) + 8 : X(-c.rMax) - 8, y: Y(c.h) + 26, "text-anchor": X(-c.rMax) - 8 < 90 ? "start" : "end" }, "Up Light"));
+      svg.appendChild(el("text", { x: X(c.rs) + 14 > W - 100 ? X(c.rs) - 8 : X(c.rs) + 14, y: Y(c.hs) + 30, "text-anchor": X(c.rs) + 14 > W - 100 ? "end" : "start" }, "Side Light"));
+      svg.appendChild(el("text", { x: X(0) + 20, y: Y(c.D) + 10 }, "Lens"));
+    }
+
+    // Brightness of a small chip part at point-sampled pixel coverage: bright end caps, darker body.
+    function coverage(x0, x1, y0, y1, rx0, rx1, ry0, ry1) {
+      var w = Math.max(0, Math.min(x1, rx1) - Math.max(x0, rx0));
+      var h = Math.max(0, Math.min(y1, ry1) - Math.max(y0, ry0));
+      return w * h / ((x1 - x0) * (y1 - y0));
+    }
+
+    function drawTop(c) {
+      var svg = document.getElementById("top");
+      svg.innerHTML = "";
+      var S = 340, cx = S / 2, IN = 190, H = S + IN - 40;
+      svg.setAttribute("viewBox", "0 0 " + S + " " + H);
+      var sc = (S / 2 - 6) / c.Rv;
+      var defs = el("defs", {});
+      var clipV = el("clipPath", { id: "clipView" });
+      clipV.appendChild(el("circle", { cx: cx, cy: cx, r: c.Rv * sc }));
+      var side = c.Rp * Math.SQRT2 * sc;
+      var sq = { x: cx + c.e * sc - side / 2, y: cx - side / 2, width: side, height: side };
+      var clipP = el("clipPath", { id: "clipPart" });
+      clipP.appendChild(el("rect", sq));
+      defs.appendChild(clipV); defs.appendChild(clipP);
+      svg.appendChild(defs);
+
+      var g = el("g", { "clip-path": "url(#clipView)" });
+      g.appendChild(el("rect", { x: 0, y: 0, width: S, height: S, fill: PANEL }));
+      g.appendChild(el("rect", { x: sq.x, y: sq.y, width: sq.width, height: sq.height, fill: WHITE }));
+      [c.up, c.side].forEach(function (z) {
+        var mid = (z.zoneIn + z.zoneOut) / 2, wid = z.zoneOut - z.zoneIn;
+        var gp = el("g", { "clip-path": "url(#clipPart)" });
+        gp.appendChild(el("circle", { cx: cx, cy: cx, r: Math.max(0.5, mid * sc), fill: "none", stroke: YELLOW, "stroke-width": Math.max(3, wid * sc) }));
+        g.appendChild(gp);
+        g.appendChild(el("circle", { cx: cx, cy: cx, r: z.zoneIn * sc, fill: "none", stroke: MUTED, "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
+        if (wid > 0.01) g.appendChild(el("circle", { cx: cx, cy: cx, r: z.zoneOut * sc, fill: "none", stroke: MUTED, "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
+      });
+      svg.appendChild(g);
+      svg.appendChild(el("circle", { cx: cx, cy: cx, r: c.Rv * sc, fill: "none", stroke: WHITE, "stroke-width": 3 }));
+
+      // Magnified 0201 at the real pixel grid, laid over the corner of the view.
+      var winW = 0.9, winH = 0.6;                       // mm shown in the inset
+      var bw = 180, bh = bw * winH / winW;              // inset size in drawing units
+      var bx = S - bw - 2, by = H - bh - 30;
+      svg.appendChild(el("line", { x1: cx, y1: cx, x2: bx + bw / 2, y2: by, stroke: BLUE, "stroke-width": 1.5 }));
+      svg.appendChild(el("rect", { x: cx - Math.max(2, 0.3 * sc), y: cx - Math.max(1, 0.15 * sc), width: Math.max(4, 0.6 * sc), height: Math.max(2, 0.3 * sc), fill: BLUE }));
+      svg.appendChild(el("rect", { x: bx, y: by, width: bw, height: bh, fill: PANEL }));
+      var nx = Math.ceil(winW / c.px), ny = Math.ceil(winH / c.px);
+      var cell = bw / (winW / c.px);
+      var gi = el("g", { "clip-path": "url(#clipInset)" });
+      var clipI = el("clipPath", { id: "clipInset" });
+      clipI.appendChild(el("rect", { x: bx, y: by, width: bw, height: bh }));
+      defs.appendChild(clipI);
+      // Part edges in mm inside the window, shifted a third of a pixel off the grid
+      var ox = (winW - 0.6) / 2 + c.px / 3, oy = (winH - 0.3) / 2 + c.px / 3;
+      if (nx * ny <= 6000) {
+        for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+          var x0 = i * c.px, x1 = x0 + c.px, y0 = j * c.px, y1 = y0 + c.px;
+          var cap = coverage(x0, x1, y0, y1, ox, ox + 0.15, oy, oy + 0.3) + coverage(x0, x1, y0, y1, ox + 0.45, ox + 0.6, oy, oy + 0.3);
+          var body = coverage(x0, x1, y0, y1, ox + 0.15, ox + 0.45, oy, oy + 0.3);
+          var v = cap * 1 + body * 0.38;
+          if (v <= 0.004) continue;
+          gi.appendChild(el("rect", { x: bx + i * cell, y: by + j * cell, width: cell + 0.3, height: cell + 0.3, fill: WHITE, "fill-opacity": Math.min(1, v).toFixed(3) }));
+        }
+        if (cell >= 5) {
+          for (var a = 1; a < nx; a++) gi.appendChild(el("line", { x1: bx + a * cell, y1: by, x2: bx + a * cell, y2: by + bh, stroke: FAINT, "stroke-width": 0.6 }));
+          for (var b = 1; b < ny; b++) gi.appendChild(el("line", { x1: bx, y1: by + b * cell, x2: bx + bw, y2: by + b * cell, stroke: FAINT, "stroke-width": 0.6 }));
+        }
+      }
+      svg.appendChild(gi);
+      svg.appendChild(el("rect", { x: bx, y: by, width: bw, height: bh, fill: "none", stroke: BLUE, "stroke-width": 2.5, rx: 2 }));
+      svg.appendChild(el("text", { x: bx + bw, y: by + bh + 22, "text-anchor": "end" }, "0201: " + px(c.long0201) + " × " + px(c.short0201) + " px"));
+    }
+
+    function row(label, sub, value) {
+      return "<tr><td>" + label + (sub ? '<span class="sub">' + sub + "</span>" : "") + "</td><td>" + value + "</td></tr>";
+    }
+
+    function update() {
+      var c = compute(state);
+      var list = checks(c);
+
+      var bad = list.filter(function (x) { return x.level === "bad"; }).length;
+      var warn = list.filter(function (x) { return x.level === "warn"; }).length;
+      var sum = document.getElementById("summary");
+      sum.className = "summary " + (bad ? "bad" : warn ? "warn" : "good");
+      sum.textContent = bad ? bad + (bad === 1 ? " Problem" : " Problems") + (warn ? ", " + warn + " Marginal" : "")
+                      : warn ? warn + " Marginal" : "All Checks Pass";
+      var WORD = { good: "Good", warn: "Marginal", bad: "Problem" };
+      document.getElementById("checks").innerHTML = list.map(function (x) {
+        return '<li class="' + x.level + '"><span class="status">' + WORD[x.level] + '</span><span class="name">' + x.name + '</span><span class="why">' + x.why + "</span></li>";
+      }).join("");
+
+      drawSide(c);
+      drawTop(c);
+
+      var html = "";
+      html += row("View Diameter At Part", "", mm(2 * c.Rv));
+      html += row("Pixel Size At Part", "", Math.round(c.px * 1000) + " µm");
+      html += row("0201 In Pixels", "", px(c.long0201) + " × " + px(c.short0201));
+      html += row("Largest Part That Fits", "Diagonal, after the part offset", mm(c.fitDia));
+      html += row("Up Light Angle", "At the part center, from the part surface", degRange(c.upElevLow, c.upElevHigh));
+      html += row("Side Light Angle", "Under 45 deg is dark field", deg(c.sideElev));
+      html += row("Up Light Reflection Zone", "Diameter on a flat part", mm(2 * c.up.zoneIn) + " to " + mm(2 * c.up.zoneOut));
+      html += row("Side Light Reflection Zone", "", mm(2 * c.side.zoneIn));
+      html += row("Largest Reflection Free Part", "Flat part at this offset", (c.up.inView || c.side.inView) ? mm(Math.max(0, 2 * (Math.min(c.up.zoneIn, c.side.zoneIn, c.Rv) - c.e))) : "Whole view");
+      html += row("Surface Tilts Lit By Up Light", "Lead bends, ball sides, and chamfers at these tilts look bright", degRange(c.upFacetLow, c.upFacetHigh));
+      html += row("Surface Tilts Lit By Side Light", "", deg(c.sideFacet));
+      if (c.up.cone !== null) html += row("View Width At Up Light", "The inner opening must be larger", mm(2 * c.up.cone));
+      if (c.side.cone !== null) html += row("View Width At Side Light", "The ring must be larger", mm(2 * c.side.cone));
+      document.getElementById("results").innerHTML = html;
+
+      document.getElementById("parts").innerHTML = "<tr><th>Part</th><th>Diagonal</th><th>Fit</th></tr>" + PARTS.map(function (p) {
+        var over = (p[1] - c.fitDia) / 2;
+        return '<tr class="' + (over > 0 ? "no" : "") + '"><td>' + p[0] + "</td><td>" + p[1].toFixed(1) + "</td><td>" + (over > 0 ? "Clipped " + mm(over) : "Fits") + "</td></tr>";
+      }).join("");
+
+      var q = new URLSearchParams();
+      FIELDS.forEach(function (f) { if (!f.group && state[f.id] !== f.def) q.set(f.id, state[f.id]); });
+      var qs = q.toString();
+      history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+    }
+
+    update();
+  </script>
+</body>
+</html>
