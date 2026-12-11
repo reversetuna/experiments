@@ -1,34 +1,24 @@
 /* Shared base styles for the homepage and for every page in this repo.
-   The look is a chalkboard: a dark green board, chalk white text, and
-   yellow chalk for the one thing that matters on the page. */
+   A dark page set in a reading serif, with amber for the main action. */
 @font-face {
-  font-family: "Recursive";
-  src: url("fonts/recursive-casl.woff2") format("woff2");
-  font-weight: 300 1000;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Recursive Mono";
-  src: url("fonts/recursive-mono.woff2") format("woff2");
-  font-weight: 300 1000;
+  font-family: "Literata";
+  src: url("fonts/literata.woff2") format("woff2");
+  font-weight: 200 900;
   font-style: normal;
   font-display: swap;
 }
 
 :root {
-  --bg: #1c2b26;
-  --panel: #142019;
-  --text: #f3f0e6;
-  --muted: #a8b9ae;
-  --line: #40574c;
-  --band: #24372f;
-  --yellow: #f6d868;
-  --pink: #f39a9a;
-  --blue: #93d3ea;
+  --bg: #1f2128;
+  --panel: #15171c;
+  --text: #edeae0;
+  --muted: #a9acb5;
+  --line: #3b3f4b;
+  --band: #292c36;
+  --yellow: #e9b44c;
+  --pink: #f08c7e;
+  --blue: #86c5d8;
   --page: 1100px;
-  --casual: "MONO" 0, "CASL" 1;
-  --plain: "MONO" 0, "CASL" 0;
   color-scheme: dark;
 }
 
@@ -40,13 +30,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Recursive", sans-serif;
-  font-variation-settings: var(--plain);
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: "Literata", serif;
+  font-size: 17px;
+  line-height: 1.55;
 }
 
-h1, h2, h3 { margin: 0; font-weight: 800; line-height: 1.1; font-variation-settings: var(--casual); }
+h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.15; }
 h1 { font-size: 44px; letter-spacing: -0.01em; }
 h2 { font-size: 24px; }
 h3 { font-size: 17px; }
@@ -54,7 +43,7 @@ p { margin: 0; }
 
 a { color: inherit; text-decoration-color: var(--yellow); text-underline-offset: 3px; }
 
-code, pre, kbd { font-family: "Recursive Mono", ui-monospace, monospace; }
+code, pre, kbd { font-size: 0.9em; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
 .page {
   max-width: var(--page);
@@ -70,7 +59,6 @@ code, pre, kbd { font-family: "Recursive Mono", ui-monospace, monospace; }
   gap: 24px;
   height: 60px;
   font-size: 15px;
-  font-variation-settings: var(--casual);
   font-weight: 600;
 }
 .bar a { text-decoration: none; color: var(--yellow); }
@@ -78,7 +66,6 @@ code, pre, kbd { font-family: "Recursive Mono", ui-monospace, monospace; }
 
 button, input, select, textarea {
   font: inherit;
-  font-variation-settings: inherit;
   color: inherit;
 }
 
@@ -86,7 +73,7 @@ input[type="text"], input[type="search"], input[type="number"], select, textarea
   padding: 10px 14px;
   background: var(--panel);
   border: 2px solid var(--text);
-  border-radius: 10px;
+  border-radius: 6px;
   outline: none;
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
@@ -101,10 +88,9 @@ button, .button {
   background: var(--yellow);
   color: var(--panel);
   border: 2px solid var(--yellow);
-  border-radius: 10px;
+  border-radius: 6px;
   font-size: 15px;
   font-weight: 800;
-  font-variation-settings: var(--casual);
   text-decoration: none;
   cursor: pointer;
 }
@@ -113,8 +99,8 @@ button:hover, .button:hover { filter: brightness(1.08); }
 button.secondary:hover, .button.secondary:hover { background: var(--band); filter: none; }
 
 table { border-collapse: collapse; font-size: 15px; }
-th, td { padding: 10px 14px; border-bottom: 2px dotted var(--line); text-align: left; }
-th { font-weight: 800; font-variation-settings: var(--casual); }
+th, td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; }
+th { font-weight: 800; }
 
 .footer {
   margin-top: 96px;

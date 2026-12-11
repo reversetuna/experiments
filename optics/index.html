@@ -6,7 +6,7 @@
   <title>Camera Optics Checker</title>
   <link rel="stylesheet" href="../assets/base.css">
   <style>
-    :root { --green: #a6e0a0; }
+    :root { --green: #9fd39a; }
     main { padding: 40px 0; }
     main h1 { font-size: 40px; margin-bottom: 8px; }
     .lede { max-width: 72ch; margin-bottom: 32px; }
@@ -20,20 +20,20 @@
     .field input[type="range"] { flex: 1; min-width: 0; }
     .field input[type="number"] { width: 88px; padding: 7px 10px; font-size: 15px; }
     .field .unit { font-size: 14px; width: 28px; }
-    .group-title { font-size: 20px; font-weight: 800; font-variation-settings: var(--casual); color: var(--blue); margin: 26px 0 14px; padding-top: 20px; border-top: 2px dotted var(--line); }
+    .group-title { font-size: 20px; font-weight: 800; color: var(--blue); margin: 26px 0 14px; padding-top: 20px; border-top: 1px solid var(--line); }
     .group-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
     .reset { margin-top: 8px; }
 
     h2 { font-size: 20px; margin-bottom: 12px; }
 
     /* Checks: one row per check, all the same weight. */
-    .summary { font-size: 34px; font-weight: 900; line-height: 1.1; font-variation-settings: var(--casual); margin-bottom: 14px; }
+    .summary { font-size: 34px; font-weight: 900; line-height: 1.1; margin-bottom: 14px; }
     .summary.bad { color: var(--pink); }
     .summary.warn { color: var(--yellow); }
     .summary.good { color: var(--green); }
-    .checks { list-style: none; margin: 0 0 32px; padding: 0; border-top: 2px dotted var(--line); }
-    .checks li { display: grid; grid-template-columns: 110px 190px 1fr; gap: 6px 16px; align-items: baseline; padding: 12px 0; border-bottom: 2px dotted var(--line); }
-    .checks .status { font-weight: 800; font-variation-settings: var(--casual); }
+    .checks { list-style: none; margin: 0 0 32px; padding: 0; border-top: 1px solid var(--line); }
+    .checks li { display: grid; grid-template-columns: 110px 190px 1fr; gap: 6px 16px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .checks .status { font-weight: 800; }
     .checks .good .status { color: var(--green); }
     .checks .warn .status { color: var(--yellow); }
     .checks .bad .status { color: var(--pink); }
@@ -45,14 +45,17 @@
     .views { display: grid; grid-template-columns: 1.35fr 1fr; gap: 32px; align-items: start; margin-bottom: 32px; }
     @media (max-width: 620px) { .views { grid-template-columns: 1fr; } }
     svg { display: block; width: 100%; height: auto; }
-    svg text { font-family: "Recursive", sans-serif; font-variation-settings: var(--casual); font-weight: 600; font-size: 19px; fill: var(--text); }
+    svg text { font-family: "Literata", serif; font-weight: 600; font-size: 19px; fill: var(--text); }
 
     .tables { display: grid; grid-template-columns: 1fr; gap: 32px; }
     table { width: 100%; }
     td:last-child, th:last-child { text-align: right; white-space: nowrap; }
     #results td:last-child { font-weight: 700; }
     td .sub { display: block; font-weight: 400; color: var(--muted); }
-    #parts .no td:last-child { color: var(--pink); font-weight: 700; }
+    .no td:last-child { color: var(--pink); font-weight: 700; }
+    .parts-note { margin-bottom: 8px; }
+    details { margin-top: 16px; }
+    details summary { cursor: pointer; font-weight: 700; color: var(--yellow); margin-bottom: 8px; }
     .notes { margin-top: 40px; max-width: 78ch; }
     .notes ul { margin: 0; padding-left: 20px; }
     .notes li { margin-bottom: 8px; }
@@ -92,8 +95,13 @@
               <table id="results"></table>
             </div>
             <div>
-              <h2>Common Large Parts</h2>
+              <h2>Common Parts</h2>
+              <p id="partsNote" class="parts-note"></p>
               <table id="parts"></table>
+              <details>
+                <summary>Show Every Listed Package</summary>
+                <table id="allParts"></table>
+              </details>
             </div>
           </div>
         </div>
@@ -105,6 +113,7 @@
           <li>The view is a circle as wide as the short side of the image, so a part inside it is fully seen at any rotation. The lens angle is the vertical field of view.</li>
           <li>An 0201 is 0.6 by 0.3 mm. Under 6 pixels across its short side is flagged as a problem, and under 10 as marginal. These limits are a judgment, not a standard.</li>
           <li>A part fits when its diagonal plus the part offset on both sides is inside the view. Part sizes are nominal and include leads.</li>
+          <li>The Common Parts percentage is the share of the listed packages that fit, from 01005 chips up to 27 mm BGAs. Every package counts the same, however often it is used. 85% or more counts as good, and under 60% counts as a problem.</li>
           <li>Reflections are the worst case. The part is treated as a perfect flat mirror and the LEDs as bare emitters with no diffuser. A diffuser makes a reflection dimmer and softer, but also wider, so enter the diameters of the lit diffuser edges.</li>
           <li>The side light is a ring of LEDs facing inward. It counts as dark field when its light reaches the part center at under 45 degrees from the part surface.</li>
           <li>The part is drawn as a square whose diagonal is the part diameter. The lens is treated as a single point on the optical axis.</li>
@@ -135,12 +144,19 @@
       { id: "tilt", label: "Surface Tilt", unit: "deg", min: 0, max: 20, step: 0.1, def: 0 }
     ];
 
-    // Nominal overall sizes including leads: name, diagonal in mm.
+    // Nominal overall sizes including leads: name, diagonal in mm. Smallest first.
     var PARTS = [
-      ["LQFP-64", 17.0], ["D2PAK", 18.5], ["SOIC-28 Wide", 20.7], ["LQFP-100", 22.6],
-      ["17 mm BGA", 24.0], ["18 mm Electrolytic", 26.9], ["ESP-12F Module", 28.8],
-      ["LQFP-144", 31.1], ["ESP32-WROOM Module", 31.2], ["23 mm BGA", 32.5],
-      ["ESP32-WROVER Module", 36.2], ["LQFP-176", 36.8], ["27 mm BGA", 38.2]
+      ["01005 Chip", 0.45], ["0201 Chip", 0.67], ["0402 Chip", 1.1], ["0603 Chip", 1.8], ["0805 Chip", 2.4],
+      ["SOD-323", 3.0], ["1206 Chip", 3.6], ["SOT-23", 3.9], ["SOD-123", 3.9], ["1210 Chip", 4.1],
+      ["QFN 3 mm", 4.2], ["2010 Chip", 5.6], ["SMA Diode", 5.8], ["SOT-89", 6.2], ["SMB Diode", 6.6],
+      ["2512 Chip", 7.1], ["QFN 5 mm", 7.1], ["SOIC-8", 7.7], ["TSSOP-20", 9.1], ["6.3 mm Electrolytic", 9.3],
+      ["SOT-223", 9.6], ["QFN 7 mm", 9.9], ["SMC Diode", 10.0], ["USB-C Socket", 11.5], ["SOIC-16", 11.6],
+      ["TSSOP-28", 11.6], ["DPAK", 12.0], ["LQFP-48", 12.7], ["QFN 10 mm", 14.1], ["10 mm BGA", 14.1],
+      ["SOIC-16 Wide", 14.6], ["10 mm Electrolytic", 14.6], ["TSSOP-48", 14.9], ["LQFP-64", 17.0],
+      ["12 mm Inductor", 17.7], ["D2PAK", 18.5], ["microSD Socket", 20.5], ["SOIC-28 Wide", 20.7],
+      ["ESP32-C3-MINI Module", 21.2], ["LQFP-100", 22.6], ["17 mm BGA", 24.0], ["16 mm Electrolytic", 24.0],
+      ["18 mm Electrolytic", 26.9], ["ESP-12F Module", 28.8], ["LQFP-144", 31.1], ["ESP32-WROOM Module", 31.2],
+      ["23 mm BGA", 32.5], ["ESP32-WROVER Module", 36.2], ["LQFP-176", 36.8], ["27 mm BGA", 38.2]
     ];
 
     var form = document.getElementById("inputs");
@@ -260,7 +276,16 @@
       if (text !== undefined) n.textContent = text;
       return n;
     }
-    var WHITE = "#f3f0e6", MUTED = "#a8b9ae", FAINT = "#6f877a", YELLOW = "#f6d868", BLUE = "#93d3ea", PANEL = "#142019";
+    var WHITE = "#edeae0", MUTED = "#a9acb5", FAINT = "#5f6472", YELLOW = "#e9b44c", BLUE = "#86c5d8", PANEL = "#15171c";
+
+    // Color for a percentage: coral at 40 or less, amber at 70, green at 100.
+    function scale(pct) {
+      var stops = [[40, [240, 140, 126]], [70, [233, 180, 76]], [100, [159, 211, 154]]];
+      var p = Math.max(40, Math.min(100, pct));
+      var a = p <= 70 ? stops[0] : stops[1], b = p <= 70 ? stops[1] : stops[2];
+      var k = (p - a[0]) / (b[0] - a[0]);
+      return "rgb(" + a[1].map(function (v, i) { return Math.round(v + (b[1][i] - v) * k); }).join(",") + ")";
+    }
 
     function checks(c) {
       var list = [];
@@ -275,10 +300,11 @@
         c.partFits ? "The part and its offset fit inside the " + mm(2 * c.Rv) + " view."
                    : "The part needs " + mm(2 * (c.Rp + c.e)) + " and the view is " + mm(2 * c.Rv) + ". Each corner is clipped by up to " + mm(c.Rp + c.e - c.Rv) + ".");
 
-      // Common parts
-      var miss = PARTS.length - c.fitCount;
-      add(miss === 0 ? "good" : c.fitCount * 2 < PARTS.length ? "bad" : "warn", "Common Parts",
-        miss === 0 ? "All " + PARTS.length + " listed parts fit." : c.fitCount + " of " + PARTS.length + " listed parts fit. Parts with a diagonal over " + mm(c.fitDia) + " are clipped.");
+      // Common parts: share of the listed packages that fit, shown as a percentage.
+      var pct = Math.round(100 * c.fitCount / PARTS.length);
+      var firstMiss = PARTS.filter(function (p) { return p[1] > c.fitDia; })[0];
+      list.push({ level: pct >= 85 ? "good" : pct >= 60 ? "warn" : "bad", name: "Common Parts", word: pct + "%", color: scale(pct),
+        why: c.fitCount + " of " + PARTS.length + " listed packages fit." + (firstMiss ? " The smallest one that is clipped is the " + firstMiss[0] + "." : "") });
 
       // Lights blocking the view
       var blocks = [];
@@ -446,7 +472,7 @@
                       : warn ? warn + " Marginal" : "All Checks Pass";
       var WORD = { good: "Good", warn: "Marginal", bad: "Problem" };
       document.getElementById("checks").innerHTML = list.map(function (x) {
-        return '<li class="' + x.level + '"><span class="status">' + WORD[x.level] + '</span><span class="name">' + x.name + '</span><span class="why">' + x.why + "</span></li>";
+        return '<li class="' + x.level + '"><span class="status"' + (x.color ? ' style="color:' + x.color + '"' : "") + '>' + (x.word || WORD[x.level]) + '</span><span class="name">' + x.name + '</span><span class="why">' + x.why + "</span></li>";
       }).join("");
 
       drawSide(c);
@@ -468,10 +494,17 @@
       if (c.side.cone !== null) html += row("View Width At Side Light", "The ring must be larger", mm(2 * c.side.cone));
       document.getElementById("results").innerHTML = html;
 
-      document.getElementById("parts").innerHTML = "<tr><th>Part</th><th>Diagonal</th><th>Fit</th></tr>" + PARTS.map(function (p) {
+      function partRow(p) {
         var over = (p[1] - c.fitDia) / 2;
-        return '<tr class="' + (over > 0 ? "no" : "") + '"><td>' + p[0] + "</td><td>" + p[1].toFixed(1) + "</td><td>" + (over > 0 ? "Clipped " + mm(over) : "Fits") + "</td></tr>";
-      }).join("");
+        return '<tr class="' + (over > 0 ? "no" : "") + '"><td>' + p[0] + "</td><td>" + p[1].toFixed(1) + " mm</td><td>" + (over > 0 ? "Clipped " + mm(over) : "Fits") + "</td></tr>";
+      }
+      var head = "<tr><th>Package</th><th>Diagonal</th><th>Fit</th></tr>";
+      var missing = PARTS.filter(function (p) { return p[1] > c.fitDia; });
+      document.getElementById("partsNote").textContent = missing.length
+        ? c.fitCount + " of " + PARTS.length + " listed packages fit. These " + missing.length + " are clipped:"
+        : "All " + PARTS.length + " listed packages fit.";
+      document.getElementById("parts").innerHTML = missing.length ? head + missing.map(partRow).join("") : "";
+      document.getElementById("allParts").innerHTML = head + PARTS.map(partRow).join("");
 
       var q = new URLSearchParams();
       FIELDS.forEach(function (f) { if (!f.group && state[f.id] !== f.def) q.set(f.id, state[f.id]); });
