@@ -6,50 +6,64 @@
   <title>Camera Optics Checker</title>
   <link rel="stylesheet" href="../assets/base.css">
   <style>
-    :root { --green: #9fd39a; }
-    main { padding: 40px 0; }
-    main h1 { font-size: 40px; margin-bottom: 8px; }
-    .lede { max-width: 72ch; margin-bottom: 32px; }
+    :root { --green: #9fd39a; --page: 1440px; }
+    main { padding: 20px 0 40px; }
+    main h1 { font-size: 30px; margin-bottom: 4px; }
+    .lede { max-width: 90ch; margin-bottom: 20px; color: var(--muted); font-size: 15px; }
+    h2 { font-size: 18px; margin-bottom: 8px; }
 
-    .layout { display: grid; grid-template-columns: 300px 1fr; gap: 48px; align-items: start; }
-    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; gap: 32px; } }
+    /* Controls on the left, drawings in the middle, checks on the right. The drawings stay on screen. */
+    .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+    .views { position: sticky; top: 10px; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; margin-bottom: 14px; }
+    @media (max-width: 1150px) {
+      .layout { grid-template-columns: 290px minmax(0, 1fr); }
+      .checkcol { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      .views { order: -1; top: 0; z-index: 2; background: var(--bg); padding: 6px 0 8px; border-bottom: 1px solid var(--line); }
+      .views .full, .views .key { display: none; }
+      .views h2 { font-size: 14px; margin-bottom: 4px; }
+      #side, #top { max-height: 26vh; }
+      .pair { margin-bottom: 0; gap: 12px; }
+    }
 
-    .field { margin-bottom: 16px; }
-    .field label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-    .field .row { display: flex; align-items: center; gap: 12px; }
-    .field input[type="range"] { flex: 1; min-width: 0; }
-    .field input[type="number"] { width: 88px; padding: 7px 10px; font-size: 15px; }
-    .field .unit { font-size: 14px; width: 28px; }
-    .group-title { font-size: 20px; font-weight: 800; color: var(--blue); margin: 26px 0 14px; padding-top: 20px; border-top: 1px solid var(--line); }
+    /* Compact controls: one row each. */
+    .group-title { font-size: 15px; font-weight: 700; color: var(--blue); margin: 12px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); }
     .group-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-    .reset { margin-top: 8px; }
+    .field { display: grid; grid-template-columns: minmax(0, 1fr) 84px 62px; gap: 8px; align-items: center; height: 30px; }
+    .field label { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .field label small { color: var(--muted); font-size: 12px; }
+    .field input[type="range"] { width: 100%; min-width: 0; margin: 0; }
+    .field input[type="number"] { width: 100%; padding: 3px 6px; font-size: 14px; border-width: 1px; border-radius: 4px; }
+    .reset { margin-top: 12px; padding: 6px 14px; font-size: 14px; }
 
-    h2 { font-size: 20px; margin-bottom: 12px; }
+    svg { display: block; width: 100%; height: auto; }
+    svg text { font-family: "Literata", serif; font-weight: 600; font-size: 19px; fill: var(--text); }
+    #side, #top { max-height: 33vh; }
+    #frame { max-height: 36vh; }
+    #top, #frame { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #top:active, #frame:active { cursor: grabbing; }
+    .key { margin-top: 6px; font-size: 13px; color: var(--muted); }
 
-    /* Checks: one row per check, all the same weight. */
-    .summary { font-size: 34px; font-weight: 900; line-height: 1.1; margin-bottom: 14px; }
+    .summary { font-size: 24px; font-weight: 700; line-height: 1.15; margin-bottom: 8px; }
     .summary.bad { color: var(--pink); }
     .summary.warn { color: var(--yellow); }
     .summary.good { color: var(--green); }
-    .checks { list-style: none; margin: 0 0 32px; padding: 0; border-top: 1px solid var(--line); }
-    .checks li { display: grid; grid-template-columns: 110px 190px 1fr; gap: 6px 16px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); }
-    .checks .status { font-weight: 800; }
+    .checks { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+    .checks li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
+    .checks .status { display: inline-block; min-width: 76px; font-weight: 700; }
     .checks .good .status { color: var(--green); }
     .checks .warn .status { color: var(--yellow); }
     .checks .bad .status { color: var(--pink); }
-    .checks .name { font-weight: 700; }
-    .checks .why { color: var(--muted); }
+    .checks .name { font-weight: 700; font-size: 15px; }
+    .checks .why { display: block; color: var(--muted); }
     .checks .bad .why, .checks .warn .why { color: var(--text); }
-    @media (max-width: 620px) { .checks li { grid-template-columns: 100px 1fr; } .checks .why { grid-column: 1 / -1; } }
+    @media (max-width: 1150px) and (min-width: 761px) { .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; } }
 
-    .views { display: grid; grid-template-columns: 1.35fr 1fr; gap: 32px; align-items: start; margin-bottom: 32px; }
-    @media (max-width: 620px) { .views { grid-template-columns: 1fr; } }
-    svg { display: block; width: 100%; height: auto; }
-    .key { margin-top: 10px; font-size: 14px; color: var(--muted); }
-    .full { margin-bottom: 32px; }
-    svg text { font-family: "Literata", serif; font-weight: 600; font-size: 19px; fill: var(--text); }
-
-    .tables { display: grid; grid-template-columns: 1fr; gap: 32px; }
+    .tables { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; margin-top: 40px; }
+    @media (max-width: 900px) { .tables { grid-template-columns: 1fr; } }
     table { width: 100%; }
     td:last-child, th:last-child { text-align: right; white-space: nowrap; }
     #results td:last-child { font-weight: 700; }
@@ -71,48 +85,48 @@
 
     <main>
       <h1>Camera Optics Checker</h1>
-      <p class="lede">Set up a camera looking at a part with two ring lights, then see whether small parts get enough pixels, whether large parts fit the view, whether a light blocks the view, whether a light shows up as a reflection on the part, and whether the diffuser evens out the LEDs.</p>
+      <p class="lede">Set up a camera looking at a part with two ring lights, then see whether small parts get enough pixels, whether large parts fit the view, whether a light blocks the view, and whether a light shows up as a reflection on the part.</p>
 
       <div class="layout">
         <form id="inputs" autocomplete="off"></form>
 
-        <div>
-          <div id="summary" class="summary"></div>
-          <ul id="checks" class="checks"></ul>
-
-          <div class="views">
+        <div class="views">
+          <div class="pair">
             <div>
               <h2>Side View</h2>
               <svg id="side" role="img" aria-label="Side view of lens, lights, and part"></svg>
-              <p class="key">Blue lines run from each light to the part center. The amber line is the reflection path that lands closest to the part center. The dashed cone is the view.</p>
             </div>
             <div>
               <h2>Camera View</h2>
               <svg id="top" role="img" aria-label="What the camera sees, with a magnified 0201 part"></svg>
             </div>
           </div>
-
           <div class="full">
             <h2>Full Frame</h2>
             <svg id="frame" role="img" aria-label="The whole camera image with the part in it"></svg>
-            <p class="key">The solid outline is the whole image. The dashed circle is the area that is safe at any rotation. A dashed coral outline shows any of the part that falls outside the image.</p>
           </div>
+          <p class="key">Drag the part in either camera drawing to rotate it. Blue lines run from each light to the part center, and the amber line is the reflection path that lands closest to it. Dashed coral shows any of the part outside the image.</p>
+        </div>
 
-          <div class="tables">
-            <div>
-              <h2>Numbers</h2>
-              <table id="results"></table>
-            </div>
-            <div>
-              <h2>Common Parts</h2>
-              <p id="partsNote" class="parts-note"></p>
-              <table id="parts"></table>
-              <details>
-                <summary>Show Every Listed Package</summary>
-                <table id="allParts"></table>
-              </details>
-            </div>
-          </div>
+        <div class="checkcol">
+          <div id="summary" class="summary"></div>
+          <ul id="checks" class="checks"></ul>
+        </div>
+      </div>
+
+      <div class="tables">
+        <div>
+          <h2>Numbers</h2>
+          <table id="results"></table>
+        </div>
+        <div>
+          <h2>Common Parts</h2>
+          <p id="partsNote" class="parts-note"></p>
+          <table id="parts"></table>
+          <details>
+            <summary>Show Every Listed Package</summary>
+            <table id="allParts"></table>
+          </details>
         </div>
       </div>
 
@@ -123,10 +137,7 @@
           <li>An 0201 is 0.6 by 0.3 mm. Under 6 pixels across its short side is flagged as a problem, and under 10 as marginal. These limits are a judgment, not a standard.</li>
           <li>A part fits when its diagonal plus the part offset on both sides is inside the view. Part sizes are nominal and include leads.</li>
           <li>The Common Parts percentage is the share of the listed packages that fit, from 01005 chips up to 27 mm BGAs. Every package counts the same, however often it is used. 85% or more counts as good, and under 60% counts as a problem.</li>
-          <li>Reflections are the worst case for the part, which is treated as a perfect flat mirror. With a diffuser gap, the reflecting source is the lit stretch of the diffuser, which is wider than the LEDs and sits closer to the part. With no gap it is the bare LEDs.</li>
-          <li>The diffuser is treated as an ideal sheet that scatters all the light landing on it evenly. Brightness variation is how much brighter the sheet is over an LED than halfway between two LEDs. It depends on the LED spacing, the gap, and the beam angle, and not on the sheet thickness.</li>
-          <li>Thickness only changes how much light gets through. The tool assumes 0.2 mm of white PLA passes half the light and that each further 0.2 mm costs the same again. That starting figure is a guess, so measure a printed sample before trusting the brightness numbers. A very thin sheet also lets some light straight through, which makes real hot spots a little worse than shown.</li>
-          <li>LED spacing assumes the LEDs sit evenly around one circle. For the up light that circle is halfway between the inner and outer diameters.</li>
+          <li>Reflections are the worst case. The part is treated as a perfect flat mirror and the LEDs as bare emitters. A diffuser makes a reflection dimmer and softer, but also wider, so enter the diameters of the lit diffuser edges if you use one.</li>
           <li>The side light is a ring of LEDs facing inward. It counts as dark field when its light reaches the part center at under 45 degrees from the part surface.</li>
           <li>The part is drawn as a square whose diagonal is the part diameter. The lens is treated as a single point on the optical axis.</li>
           <li>In the full frame, the part offset pushes the part toward the top edge, which is the worst direction. A square part reaches its full diagonal only when a corner points at that edge, so a part larger than the frame height still fits at some rotations. Part Fit is marginal when it clips at some rotations and a problem when it clips at all of them.</li>
@@ -140,29 +151,23 @@
     // ---------- Inputs ----------
     var FIELDS = [
       { group: "Camera" },
-      { id: "D", label: "Lens Distance From Part", unit: "mm", min: 10, max: 300, step: 0.5, def: 67.5 },
-      { id: "fov", label: "Lens Vertical Field Of View", unit: "deg", min: 2, max: 120, step: 0.1, def: 25 },
+      { id: "D", label: "Lens To Part", unit: "mm", min: 10, max: 300, step: 0.5, def: 67.5 },
+      { id: "fov", label: "Vertical FOV", unit: "deg", min: 2, max: 120, step: 0.1, def: 25 },
       { id: "rows", label: "Image Height", unit: "px", min: 240, max: 4320, step: 1, def: 1080 },
       { id: "cols", label: "Image Width", unit: "px", min: 240, max: 7680, step: 1, def: 1920 },
       { group: "Up Light" },
-      { id: "dmax", label: "LED Ring Outer Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 70 },
-      { id: "dmin", label: "LED Ring Inner Diameter", unit: "mm", min: 0, max: 200, step: 0.5, def: 50 },
-      { id: "h", label: "Ring Distance From Part", unit: "mm", min: 1, max: 200, step: 0.5, def: 45 },
-      { id: "ubeam", label: "LED Beam Angle", unit: "deg", min: 10, max: 180, step: 1, def: 120 },
-      { id: "un", label: "LED Count", unit: "", min: 3, max: 120, step: 1, def: 24 },
+      { id: "dmax", label: "Outer Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 70 },
+      { id: "dmin", label: "Inner Diameter", unit: "mm", min: 0, max: 200, step: 0.5, def: 50 },
+      { id: "h", label: "Distance To Part", unit: "mm", min: 1, max: 200, step: 0.5, def: 45 },
+      { id: "ubeam", label: "Beam Angle", unit: "deg", min: 10, max: 180, step: 1, def: 120 },
       { group: "Side Light" },
-      { id: "sd", label: "LED Ring Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 60 },
-      { id: "sh", label: "Ring Distance From Part", unit: "mm", min: 0.5, max: 100, step: 0.5, def: 10 },
-      { id: "beam", label: "LED Beam Angle", unit: "deg", min: 10, max: 180, step: 1, def: 120 },
-      { id: "sn", label: "LED Count", unit: "", min: 3, max: 120, step: 1, def: 24 },
-      { group: "Diffuser" },
-      { id: "gap", label: "Gap Between LEDs And Diffuser", unit: "mm", min: 0, max: 30, step: 0.5, def: 5 },
-      { id: "thick", label: "Diffuser Thickness", unit: "mm", min: 0.1, max: 2, step: 0.1, def: 0.2 },
-      { id: "led", label: "LED Emitting Width", unit: "mm", min: 0.5, max: 6, step: 0.1, def: 3 },
+      { id: "sd", label: "Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 60 },
+      { id: "sh", label: "Distance To Part", unit: "mm", min: 0.5, max: 100, step: 0.5, def: 10 },
+      { id: "beam", label: "Beam Angle", unit: "deg", min: 10, max: 180, step: 1, def: 120 },
       { group: "Part" },
-      { id: "part", label: "Part Diameter", unit: "mm", min: 0.2, max: 120, step: 0.1, def: 20 },
-      { id: "off", label: "Part Offset From Center", unit: "mm", min: 0, max: 20, step: 0.1, def: 1 },
-      { id: "rot", label: "Part Rotation", unit: "deg", min: 0, max: 90, step: 1, def: 0 },
+      { id: "part", label: "Diameter", unit: "mm", min: 0.2, max: 120, step: 0.1, def: 20 },
+      { id: "off", label: "Offset", unit: "mm", min: 0, max: 20, step: 0.1, def: 1 },
+      { id: "rot", label: "Rotation", unit: "deg", min: 0, max: 90, step: 1, def: 0 },
       { id: "tilt", label: "Surface Tilt", unit: "deg", min: 0, max: 20, step: 0.1, def: 0 }
     ];
 
@@ -185,12 +190,15 @@
     var state = {};
     var params = new URLSearchParams(location.search);
 
+    var groupName = "";
     FIELDS.forEach(function (f) {
+      if (!f.group) f.groupName = groupName;
       if (f.group) {
         var t = document.createElement("div");
         t.className = "group-title";
         t.textContent = f.group;
         form.appendChild(t);
+        groupName = f.group;
         return;
       }
       var v = parseFloat(params.get(f.id));
@@ -198,12 +206,9 @@
       var wrap = document.createElement("div");
       wrap.className = "field";
       wrap.innerHTML =
-        '<label for="n_' + f.id + '">' + f.label + '</label>' +
-        '<div class="row">' +
-        '<input type="range" id="r_' + f.id + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '" aria-label="' + f.label + '">' +
-        '<input type="number" id="n_' + f.id + '" min="' + f.min + '" step="' + f.step + '">' +
-        '<span class="unit">' + f.unit + '</span>' +
-        '</div>';
+        '<label for="n_' + f.id + '">' + f.label + ' <small>' + f.unit + '</small></label>' +
+        '<input type="range" id="r_' + f.id + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '" aria-label="' + (f.groupName + " " + f.label) + '">' +
+        '<input type="number" id="n_' + f.id + '" min="' + f.min + '" step="' + f.step + '">';
       form.appendChild(wrap);
       var r = wrap.querySelector('input[type="range"]');
       var n = wrap.querySelector('input[type="number"]');
@@ -262,39 +267,6 @@
     }
     function coneAt(h, c) { return h < c.D ? c.Rv * (c.D - h) / c.D : null; }
 
-    // Diffuser math for a row of LEDs at a given pitch, a gap g behind an ideal diffusing sheet.
-    // An LED with a full beam angle B (width at half brightness) shines as cos^m, with m set by B.
-    // Light landing on the sheet a sideways distance x from an LED falls off as cos^(m+3).
-    function beamPower(beamDeg) {
-      var half = Math.min(beamDeg, 179) / 2 * Math.PI / 180;
-      return Math.max(0.2, -Math.LN2 / Math.log(Math.cos(half)));
-    }
-    function landed(x, g, pitch, m) {
-      var sum = 0;
-      for (var k = -40; k <= 40; k++) {
-        var d = x - k * pitch;
-        sum += Math.pow(g / Math.sqrt(g * g + d * d), m + 3);
-      }
-      return sum;
-    }
-    function ripple(g, pitch, m) {
-      if (g <= 0) return 1;
-      var hi = landed(0, g, pitch, m), lo = landed(pitch / 2, g, pitch, m);
-      return Math.abs(hi - lo) / (hi + lo);
-    }
-    function diffuser(pitch, beamDeg, s) {
-      var m = beamPower(beamDeg), g = s.gap;
-      var trans = 1 / (1 + s.thick / 0.2);          // assumed: 0.2 mm of white PLA passes half the light
-      var area = Math.PI * s.led * s.led / 4;
-      // Brightness of the lit sheet compared with looking straight at a bare LED.
-      var dim = g <= 0 ? 1 : Math.min(1, trans * area * landed(0, g, pitch, m) / (Math.PI * g * g));
-      // Smallest gap that keeps the ripple at or under 5 percent.
-      var lo = 0.01, hi = 200;
-      for (var i = 0; i < 50; i++) { var mid = (lo + hi) / 2; if (ripple(mid, pitch, m) > 0.05) lo = mid; else hi = mid; }
-      return { pitch: pitch, ripple: ripple(g, pitch, m), dim: dim, trans: trans, evenGap: hi,
-               spread: g * Math.sqrt(Math.pow(2, 2 / (m + 3)) - 1) };   // sideways reach at half brightness
-    }
-
     function compute(s) {
       var c = {};
       c.D = s.D;
@@ -306,26 +278,21 @@
       c.Rp = s.part / 2; c.e = s.off;
       c.rMax = Math.max(s.dmax, s.dmin) / 2; c.rMin = Math.min(s.dmax, s.dmin) / 2; c.h = s.h;
       c.rMid = (c.rMax + c.rMin) / 2;
-      c.rs = s.sd / 2; c.hs = s.sh; c.beam = s.beam; c.ubeam = s.ubeam; c.gap = s.gap;
+      c.rs = s.sd / 2; c.hs = s.sh; c.beam = s.beam; c.ubeam = s.ubeam;
 
-      c.upDif = diffuser(2 * Math.PI * c.rMid / Math.max(3, s.un), s.ubeam, s);
-      c.sideDif = diffuser(2 * Math.PI * c.rs / Math.max(3, s.sn), s.beam, s);
-      // Where the lit diffuser sits. With no gap these are the bare LEDs.
-      c.upH = Math.max(0.5, c.h - c.gap);
-      c.upPts = [[Math.max(0, c.rMin - c.upDif.spread), c.upH], [c.rMax + c.upDif.spread, c.upH]];
-      c.sideR = Math.max(0.5, c.rs - c.gap);
-      c.sidePts = [[c.sideR, Math.max(0.2, c.hs - c.sideDif.spread)], [c.sideR, c.hs + c.sideDif.spread]];
+      c.upPts = [[c.rMin, c.h], [c.rMax, c.h]];
+      c.sidePts = [[c.rs, c.hs], [c.rs, c.hs]];
+      c.sideR = c.rs;
       c.up = reflection(c.upPts, c); c.up.cone = coneAt(c.h, c);
       c.side = reflection(c.sidePts, c); c.side.cone = coneAt(c.hs, c);
 
       c.upElevLow = Math.atan2(c.h, c.rMax) * 180 / Math.PI;
       c.upElevHigh = c.rMin > 0 ? Math.atan2(c.h, c.rMin) * 180 / Math.PI : 90;
       c.upOff = Math.atan2(c.rMid, c.h) * 180 / Math.PI;    // part center, measured off the LED axis
-      c.upFacetLow = Math.atan2(c.upPts[0][0], c.upH) / 2 * 180 / Math.PI;
-      c.upFacetHigh = Math.atan2(c.upPts[1][0], c.upH) / 2 * 180 / Math.PI;
+      c.upFacetLow = Math.atan2(c.rMin, c.h) / 2 * 180 / Math.PI;
+      c.upFacetHigh = Math.atan2(c.rMax, c.h) / 2 * 180 / Math.PI;
       c.sideElev = Math.atan2(c.hs, c.rs) * 180 / Math.PI;
-      c.sideFacetLow = Math.atan2(c.sideR, c.sidePts[1][1]) / 2 * 180 / Math.PI;
-      c.sideFacetHigh = Math.atan2(c.sideR, c.sidePts[0][1]) / 2 * 180 / Math.PI;
+      c.sideFacet = Math.atan2(c.rs, c.hs) / 2 * 180 / Math.PI;
       c.fitDia = Math.max(0, 2 * (c.Rv - c.e));  // largest part diagonal that fits
       c.partFits = s.part <= c.fitDia + 1e-9;
       c.rot = s.rot;
@@ -386,7 +353,7 @@
       // Lights blocking the view
       var blocks = [];
       if (c.up.cone !== null && c.rMin < c.up.cone) blocks.push("The up light's inner opening is " + mm(2 * c.rMin) + " and the view is " + mm(2 * c.up.cone) + " wide at that height.");
-      if (c.side.cone !== null && c.sideR < c.side.cone) blocks.push("The side light and its diffuser leave a " + mm(2 * c.sideR) + " opening and the view is " + mm(2 * c.side.cone) + " wide at that height.");
+      if (c.side.cone !== null && c.sideR < c.side.cone) blocks.push("The side light leaves a " + mm(2 * c.sideR) + " opening and the view is " + mm(2 * c.side.cone) + " wide at that height.");
       if (c.h >= c.D) blocks.push("The up light is farther from the part than the lens, so the lens may shadow it.");
       add(blocks.length ? "bad" : "good", "View Clearance", blocks.length ? blocks.join(" ") : "Neither light reaches into the view cone.");
 
@@ -406,12 +373,6 @@
       add(sideBad.length ? "bad" : sideWarn.length ? "warn" : "good", "Side Light",
         sideBad.concat(sideWarn).join(" ") || "Light reaches the part center at " + deg(c.sideElev) + " from its surface, with no reflection on this part.");
 
-      // Diffusion
-      var worst = Math.max(c.upDif.ripple, c.sideDif.ripple);
-      add(worst > 0.2 ? "bad" : worst > 0.05 ? "warn" : "good", "Diffusion",
-        c.gap <= 0 ? "There is no gap, so every LED shows as its own bright spot."
-                   : "Brightness along the diffuser varies by " + pc(c.upDif.ripple) + " on the up light and " + pc(c.sideDif.ripple) + " on the side light." +
-                     (worst > 0.05 ? " A gap of " + mm(Math.max(c.upDif.evenGap, c.sideDif.evenGap)) + " would bring both under 5%." : ""));
       return list;
     }
 
@@ -448,12 +409,6 @@
       var src = near.pts.reduce(function (best, p) { return solveX(p[0], c.t, p[1], c.D) <= solveX(best[0], c.t, best[1], c.D) ? p : best; });
       if (near.zoneIn <= half) sides.forEach(function (s) {
         svg.appendChild(el("polyline", { points: X(s * src[0]) + "," + Y(src[1]) + " " + X(s * near.zoneIn) + "," + Y(0) + " " + X(0) + "," + Y(c.D), fill: "none", stroke: YELLOW, "stroke-width": 1.4, "stroke-linejoin": "round" }));
-      });
-
-      // Diffusers: the lit stretch of each sheet
-      if (c.gap > 0) sides.forEach(function (s) {
-        svg.appendChild(el("line", { x1: X(s * c.upPts[0][0]), y1: Y(c.upH), x2: X(s * c.upPts[1][0]), y2: Y(c.upH), stroke: WHITE, "stroke-width": 2.5, "stroke-linecap": "round" }));
-        svg.appendChild(el("line", { x1: X(s * c.sideR), y1: Y(c.sidePts[0][1]), x2: X(s * c.sideR), y2: Y(c.sidePts[1][1]), stroke: WHITE, "stroke-width": 2.5, "stroke-linecap": "round" }));
       });
 
       // Part
@@ -629,15 +584,10 @@
       html += row("Up Light Angle", "At the part center, from the part surface", degRange(c.upElevLow, c.upElevHigh));
       html += row("Side Light Angle", "Under 45 deg is dark field", deg(c.sideElev));
       html += row("Up Light Reflection Zone", "Diameter on a flat part", mm(2 * c.up.zoneIn) + " to " + mm(2 * c.up.zoneOut));
-      html += row("Side Light Reflection Zone", "", mm(2 * c.side.zoneIn) + " to " + mm(2 * c.side.zoneOut));
+      html += row("Side Light Reflection Zone", "", mm(2 * c.side.zoneIn));
       html += row("Largest Reflection Free Part", "Flat part at this offset", (c.up.inView || c.side.inView) ? mm(Math.max(0, 2 * (Math.min(c.up.zoneIn, c.side.zoneIn, c.Rv) - c.e))) : "Whole view");
       html += row("Surface Tilts Lit By Up Light", "Lead bends, ball sides, and chamfers at these tilts look bright", degRange(c.upFacetLow, c.upFacetHigh));
-      html += row("Surface Tilts Lit By Side Light", "", degRange(c.sideFacetLow, c.sideFacetHigh));
-      html += row("LED Spacing", "Up light, then side light", mm(c.upDif.pitch) + " and " + mm(c.sideDif.pitch));
-      html += row("Brightness Variation Along Diffuser", "Up light, then side light. Under 5% looks even", pc(c.upDif.ripple) + " and " + pc(c.sideDif.ripple));
-      html += row("Gap For Even Light", "Smallest gap that gets each light under 5%", mm(c.upDif.evenGap) + " and " + mm(c.sideDif.evenGap));
-      html += row("Reflection Brightness", "Compared with a bare LED. Up light, then side light", pc(c.upDif.dim) + " and " + pc(c.sideDif.dim));
-      html += row("Light Through Diffuser", "Assumes 0.2 mm of white PLA passes half", pc(c.upDif.trans));
+      html += row("Surface Tilts Lit By Side Light", "", deg(c.sideFacet));
       if (c.up.cone !== null) html += row("View Width At Up Light", "The inner opening must be larger", mm(2 * c.up.cone));
       if (c.side.cone !== null) html += row("View Width At Side Light", "The ring must be larger", mm(2 * c.side.cone));
       document.getElementById("results").innerHTML = html;
@@ -659,6 +609,27 @@
       var qs = q.toString();
       history.replaceState(null, "", qs ? "?" + qs : location.pathname);
     }
+
+    // Drag the part in either camera drawing to rotate it.
+    ["top", "frame"].forEach(function (id) {
+      var svg = document.getElementById(id), start = null;
+      function angle(ev) {
+        var r = svg.getBoundingClientRect();
+        var cy = id === "top" ? r.top + r.width / 2 : r.top + r.height / 2;
+        return Math.atan2(ev.clientY - cy, ev.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+      }
+      svg.addEventListener("pointerdown", function (ev) { ev.preventDefault(); start = { a: angle(ev), rot: state.rot }; svg.setPointerCapture(ev.pointerId); });
+      svg.addEventListener("pointermove", function (ev) {
+        if (!start) return;
+        var v = Math.round((((start.rot + angle(ev) - start.a) % 90) + 90) % 90);
+        if (v === state.rot) return;
+        state.rot = v;
+        document.getElementById("r_rot").value = v;
+        document.getElementById("n_rot").value = v;
+        update();
+      });
+      ["pointerup", "pointercancel"].forEach(function (n) { svg.addEventListener(n, function () { start = null; }); });
+    });
 
     update();
   </script>
