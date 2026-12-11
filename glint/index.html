@@ -19,6 +19,7 @@
     .field input[type="range"] { flex: 1; min-width: 0; accent-color: #000; }
     .field input[type="number"] { width: 84px; padding: 8px 10px; font-size: 14px; }
     .field .unit { font-size: 14px; width: 28px; }
+    .field select { width: 100%; padding: 8px 10px; font-size: 14px; }
     .group-title { font-size: 16px; font-weight: 600; margin: 28px 0 14px; padding-top: 20px; border-top: 1px solid var(--line); }
     .group-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
     .reset { margin-top: 8px; }
@@ -84,7 +85,7 @@
           <li>This is the worst case. The part is treated as a perfect flat mirror, and the LEDs as bare emitters with no diffuser.</li>
           <li>A diffuser makes each glint dimmer and softer, but it also makes the light source wider. Enter the diameters of the lit diffuser edges to see where the softened reflection can land.</li>
           <li>For a strip of LEDs facing inward, set both LED diameters to the strip diameter and use the height of the strip for the ring distance.</li>
-          <li>The lens is treated as a single point on the optical axis, and the view as a circle.</li>
+          <li>The lens is treated as a single point on the optical axis. The view is treated as a circle as wide as the short side of a 16:9 image, so a part inside it is fully seen at any rotation.</li>
           <li>Surface tilt covers a part that hangs at an angle on the nozzle. The check takes every tilt from zero up to the value entered, in any direction.</li>
         </ul>
       </div>
@@ -100,7 +101,8 @@
       { id: "h", label: "Ring Distance From Part", unit: "mm", min: 1, max: 200, step: 0.5, def: 45 },
       { group: "Camera" },
       { id: "D", label: "Lens Distance From Part", unit: "mm", min: 10, max: 300, step: 0.5, def: 90 },
-      { id: "view", label: "View Diameter At Part", unit: "mm", min: 5, max: 120, step: 0.5, def: 40 },
+      { id: "fov", label: "Lens Field Of View", unit: "deg", min: 2, max: 120, step: 0.1, def: 25 },
+      { id: "axis", label: "Field Of View Measured Across", options: [["short", "Short Side"], ["long", "Long Side"], ["diag", "Diagonal"]], def: "short" },
       { group: "Part" },
       { id: "part", label: "Part Diameter", unit: "mm", min: 0.2, max: 120, step: 0.1, def: 20 },
       { id: "off", label: "Part Offset From Center", unit: "mm", min: 0, max: 20, step: 0.1, def: 0 },
@@ -119,10 +121,21 @@
         form.appendChild(t);
         return;
       }
-      var v = parseFloat(params.get(f.id));
-      state[f.id] = isFinite(v) ? v : f.def;
       var wrap = document.createElement("div");
       wrap.className = "field";
+      if (f.options) {
+        var pv = params.get(f.id);
+        state[f.id] = f.options.some(function (o) { return o[0] === pv; }) ? pv : f.def;
+        wrap.innerHTML = '<label for="s_' + f.id + '">' + f.label + '</label><select id="s_' + f.id + '">' +
+          f.options.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join("") + '</select>';
+        form.appendChild(wrap);
+        var sel = wrap.querySelector("select");
+        sel.value = state[f.id];
+        sel.addEventListener("change", function () { state[f.id] = sel.value; update(); });
+        return;
+      }
+      var v = parseFloat(params.get(f.id));
+      state[f.id] = isFinite(v) ? v : f.def;
       wrap.innerHTML =
         '<label for="n_' + f.id + '">' + f.label + '</label>' +
         '<div class="row">' +
@@ -151,6 +164,7 @@
       FIELDS.forEach(function (f) {
         if (f.group) return;
         state[f.id] = f.def;
+        if (f.options) { document.getElementById("s_" + f.id).value = f.def; return; }
         document.getElementById("r_" + f.id).value = f.def;
         document.getElementById("n_" + f.id).value = f.def;
       });
@@ -178,12 +192,20 @@
       return (lo + hi) / 2;
     }
 
+    // The view circle is set by the short side of a 16:9 image. A lens angle quoted
+    // across the long side or the diagonal is converted to the short side first.
+    var AXIS = { short: 1, long: 9 / 16, diag: 9 / Math.sqrt(16 * 16 + 9 * 9) };
+    function viewRadius(s) {
+      var half = Math.min(s.fov, 170) / 2 * Math.PI / 180;
+      return s.D * Math.tan(half) * AXIS[s.axis];
+    }
+
     function compute(s) {
       var rMax = Math.max(s.dmax, s.dmin) / 2;
       var rMin = Math.min(s.dmax, s.dmin) / 2;
       var h = s.h, D = s.D;
       var t = s.tilt * Math.PI / 180;
-      var Rp = s.part / 2, e = s.off, Rv = s.view / 2;
+      var Rp = s.part / 2, e = s.off, Rv = viewRadius(s);
 
       // Glint zone on the part plane (inner and outer radius), widened by tilt.
       var zoneIn = solveX(rMin, t, h, D);
@@ -205,6 +227,7 @@
 
       return {
         rMin: rMin, rMax: rMax, h: h, D: D, Rp: Rp, e: e, Rv: Rv, t: t,
+        shortFov: 2 * Math.atan(Rv / D) * 180 / Math.PI,
         zoneIn: zoneIn, zoneOut: zoneOut, glint: glint,
         safePart: Math.max(0, 2 * (Math.min(zoneIn, Rv) - e)),
         zoneInView: zoneIn < Rv,
@@ -350,6 +373,7 @@
       drawTop(c);
 
       var html = "";
+      html += row("View Diameter At Part", "Short side of a 16:9 image. The lens sees " + deg(c.shortFov) + " across it", mm(2 * c.Rv));
       html += row("Glint Zone Inner Diameter", "Closest to center that the ring can reflect", mm(2 * c.zoneIn));
       html += row("Glint Zone Outer Diameter", "", mm(2 * c.zoneOut));
       html += row("Largest Glint Free Part", "Flat part at this offset", c.zoneInView ? mm(c.safePart) : "Whole view");
