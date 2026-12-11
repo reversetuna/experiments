@@ -45,6 +45,7 @@
     .views { display: grid; grid-template-columns: 1.35fr 1fr; gap: 32px; align-items: start; margin-bottom: 32px; }
     @media (max-width: 620px) { .views { grid-template-columns: 1fr; } }
     svg { display: block; width: 100%; height: auto; }
+    .key { margin-top: 10px; font-size: 14px; color: var(--muted); }
     svg text { font-family: "Literata", serif; font-weight: 600; font-size: 19px; fill: var(--text); }
 
     .tables { display: grid; grid-template-columns: 1fr; gap: 32px; }
@@ -69,7 +70,7 @@
 
     <main>
       <h1>Camera Optics Checker</h1>
-      <p class="lede">Set up a camera looking at a part with two ring lights, then see whether small parts get enough pixels, whether large parts fit the view, whether a light blocks the view, and whether a light shows up as a reflection on the part.</p>
+      <p class="lede">Set up a camera looking at a part with two ring lights, then see whether small parts get enough pixels, whether large parts fit the view, whether a light blocks the view, whether a light shows up as a reflection on the part, and whether the diffuser evens out the LEDs.</p>
 
       <div class="layout">
         <form id="inputs" autocomplete="off"></form>
@@ -82,6 +83,7 @@
             <div>
               <h2>Side View</h2>
               <svg id="side" role="img" aria-label="Side view of lens, lights, and part"></svg>
+              <p class="key">Blue lines are the edges of each light's beam. Amber lines are the paths that reflect a light off a flat part into the lens. The dashed cone is the view.</p>
             </div>
             <div>
               <h2>Camera View</h2>
@@ -114,7 +116,10 @@
           <li>An 0201 is 0.6 by 0.3 mm. Under 6 pixels across its short side is flagged as a problem, and under 10 as marginal. These limits are a judgment, not a standard.</li>
           <li>A part fits when its diagonal plus the part offset on both sides is inside the view. Part sizes are nominal and include leads.</li>
           <li>The Common Parts percentage is the share of the listed packages that fit, from 01005 chips up to 27 mm BGAs. Every package counts the same, however often it is used. 85% or more counts as good, and under 60% counts as a problem.</li>
-          <li>Reflections are the worst case. The part is treated as a perfect flat mirror and the LEDs as bare emitters with no diffuser. A diffuser makes a reflection dimmer and softer, but also wider, so enter the diameters of the lit diffuser edges.</li>
+          <li>Reflections are the worst case for the part, which is treated as a perfect flat mirror. With a diffuser gap, the reflecting source is the lit stretch of the diffuser, which is wider than the LEDs and sits closer to the part. With no gap it is the bare LEDs.</li>
+          <li>The diffuser is treated as an ideal sheet that scatters all the light landing on it evenly. Brightness variation is how much brighter the sheet is over an LED than halfway between two LEDs. It depends on the LED spacing, the gap, and the beam angle, and not on the sheet thickness.</li>
+          <li>Thickness only changes how much light gets through. The tool assumes 0.2 mm of white PLA passes half the light and that each further 0.2 mm costs the same again. That starting figure is a guess, so measure a printed sample before trusting the brightness numbers. A very thin sheet also lets some light straight through, which makes real hot spots a little worse than shown.</li>
+          <li>LED spacing assumes the LEDs sit evenly around one circle. For the up light that circle is halfway between the inner and outer diameters.</li>
           <li>The side light is a ring of LEDs facing inward. It counts as dark field when its light reaches the part center at under 45 degrees from the part surface.</li>
           <li>The part is drawn as a square whose diagonal is the part diameter. The lens is treated as a single point on the optical axis.</li>
           <li>Surface tilt covers a part that hangs at an angle on the nozzle. The reflection checks take every tilt from zero up to the value entered, in any direction.</li>
@@ -134,10 +139,17 @@
       { id: "dmax", label: "LED Ring Outer Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 70 },
       { id: "dmin", label: "LED Ring Inner Diameter", unit: "mm", min: 0, max: 200, step: 0.5, def: 50 },
       { id: "h", label: "Ring Distance From Part", unit: "mm", min: 1, max: 200, step: 0.5, def: 45 },
+      { id: "ubeam", label: "LED Beam Angle", unit: "deg", min: 10, max: 180, step: 1, def: 120 },
+      { id: "un", label: "LED Count", unit: "", min: 3, max: 120, step: 1, def: 24 },
       { group: "Side Light" },
       { id: "sd", label: "LED Ring Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 60 },
       { id: "sh", label: "Ring Distance From Part", unit: "mm", min: 0.5, max: 100, step: 0.5, def: 10 },
       { id: "beam", label: "LED Beam Angle", unit: "deg", min: 10, max: 180, step: 1, def: 120 },
+      { id: "sn", label: "LED Count", unit: "", min: 3, max: 120, step: 1, def: 24 },
+      { group: "Diffuser" },
+      { id: "gap", label: "Gap Between LEDs And Diffuser", unit: "mm", min: 0, max: 30, step: 0.5, def: 5 },
+      { id: "thick", label: "Diffuser Thickness", unit: "mm", min: 0.1, max: 2, step: 0.1, def: 0.2 },
+      { id: "led", label: "LED Emitting Width", unit: "mm", min: 0.5, max: 6, step: 0.1, def: 3 },
       { group: "Part" },
       { id: "part", label: "Part Diameter", unit: "mm", min: 0.2, max: 120, step: 0.1, def: 20 },
       { id: "off", label: "Part Offset From Center", unit: "mm", min: 0, max: 20, step: 0.1, def: 1 },
@@ -228,15 +240,49 @@
       return (lo + hi) / 2;
     }
 
-    // Reflection of one ring (inner radius rIn, outer rOut, distance h) on the part plane.
-    function reflection(rIn, rOut, h, c) {
-      var zoneIn = solveX(rIn, c.t, h, c.D);
-      var zoneOut = Math.max(zoneIn, solveX(rOut, -c.t, h, c.D));
+    // Reflection of a light on the part plane. pts are the edges of the lit source as [radius, distance from part].
+    function reflection(pts, c) {
+      var zoneIn = Math.min.apply(null, pts.map(function (p) { return solveX(p[0], c.t, p[1], c.D); }));
+      var zoneOut = Math.max.apply(null, pts.map(function (p) { return solveX(p[0], -c.t, p[1], c.D); }));
+      zoneOut = Math.max(zoneIn, zoneOut);
       var partIn = Math.max(0, c.e - c.Rp);
       var partOut = Math.min(c.e + c.Rp, c.Rv);
       var hit = partOut > zoneIn && partIn < Math.min(zoneOut, c.Rv) && zoneIn < c.Rv;
-      return { zoneIn: zoneIn, zoneOut: zoneOut, hit: hit, inView: zoneIn < c.Rv,
-               cone: h < c.D ? c.Rv * (c.D - h) / c.D : null };
+      return { pts: pts, zoneIn: zoneIn, zoneOut: zoneOut, hit: hit, inView: zoneIn < c.Rv };
+    }
+    function coneAt(h, c) { return h < c.D ? c.Rv * (c.D - h) / c.D : null; }
+
+    // Diffuser math for a row of LEDs at a given pitch, a gap g behind an ideal diffusing sheet.
+    // An LED with a full beam angle B (width at half brightness) shines as cos^m, with m set by B.
+    // Light landing on the sheet a sideways distance x from an LED falls off as cos^(m+3).
+    function beamPower(beamDeg) {
+      var half = Math.min(beamDeg, 179) / 2 * Math.PI / 180;
+      return Math.max(0.2, -Math.LN2 / Math.log(Math.cos(half)));
+    }
+    function landed(x, g, pitch, m) {
+      var sum = 0;
+      for (var k = -40; k <= 40; k++) {
+        var d = x - k * pitch;
+        sum += Math.pow(g / Math.sqrt(g * g + d * d), m + 3);
+      }
+      return sum;
+    }
+    function ripple(g, pitch, m) {
+      if (g <= 0) return 1;
+      var hi = landed(0, g, pitch, m), lo = landed(pitch / 2, g, pitch, m);
+      return Math.abs(hi - lo) / (hi + lo);
+    }
+    function diffuser(pitch, beamDeg, s) {
+      var m = beamPower(beamDeg), g = s.gap;
+      var trans = 1 / (1 + s.thick / 0.2);          // assumed: 0.2 mm of white PLA passes half the light
+      var area = Math.PI * s.led * s.led / 4;
+      // Brightness of the lit sheet compared with looking straight at a bare LED.
+      var dim = g <= 0 ? 1 : Math.min(1, trans * area * landed(0, g, pitch, m) / (Math.PI * g * g));
+      // Smallest gap that keeps the ripple at or under 5 percent.
+      var lo = 0.01, hi = 200;
+      for (var i = 0; i < 50; i++) { var mid = (lo + hi) / 2; if (ripple(mid, pitch, m) > 0.05) lo = mid; else hi = mid; }
+      return { pitch: pitch, ripple: ripple(g, pitch, m), dim: dim, trans: trans, evenGap: hi,
+               spread: g * Math.sqrt(Math.pow(2, 2 / (m + 3)) - 1) };   // sideways reach at half brightness
     }
 
     function compute(s) {
@@ -249,15 +295,27 @@
       c.t = s.tilt * Math.PI / 180;
       c.Rp = s.part / 2; c.e = s.off;
       c.rMax = Math.max(s.dmax, s.dmin) / 2; c.rMin = Math.min(s.dmax, s.dmin) / 2; c.h = s.h;
-      c.rs = s.sd / 2; c.hs = s.sh; c.beam = s.beam;
-      c.up = reflection(c.rMin, c.rMax, c.h, c);
-      c.side = reflection(c.rs, c.rs, c.hs, c);
+      c.rMid = (c.rMax + c.rMin) / 2;
+      c.rs = s.sd / 2; c.hs = s.sh; c.beam = s.beam; c.ubeam = s.ubeam; c.gap = s.gap;
+
+      c.upDif = diffuser(2 * Math.PI * c.rMid / Math.max(3, s.un), s.ubeam, s);
+      c.sideDif = diffuser(2 * Math.PI * c.rs / Math.max(3, s.sn), s.beam, s);
+      // Where the lit diffuser sits. With no gap these are the bare LEDs.
+      c.upH = Math.max(0.5, c.h - c.gap);
+      c.upPts = [[Math.max(0, c.rMin - c.upDif.spread), c.upH], [c.rMax + c.upDif.spread, c.upH]];
+      c.sideR = Math.max(0.5, c.rs - c.gap);
+      c.sidePts = [[c.sideR, Math.max(0.2, c.hs - c.sideDif.spread)], [c.sideR, c.hs + c.sideDif.spread]];
+      c.up = reflection(c.upPts, c); c.up.cone = coneAt(c.h, c);
+      c.side = reflection(c.sidePts, c); c.side.cone = coneAt(c.hs, c);
+
       c.upElevLow = Math.atan2(c.h, c.rMax) * 180 / Math.PI;
       c.upElevHigh = c.rMin > 0 ? Math.atan2(c.h, c.rMin) * 180 / Math.PI : 90;
-      c.upFacetLow = Math.atan2(c.rMin, c.h) / 2 * 180 / Math.PI;
-      c.upFacetHigh = Math.atan2(c.rMax, c.h) / 2 * 180 / Math.PI;
+      c.upOff = Math.atan2(c.rMid, c.h) * 180 / Math.PI;    // part center, measured off the LED axis
+      c.upFacetLow = Math.atan2(c.upPts[0][0], c.upH) / 2 * 180 / Math.PI;
+      c.upFacetHigh = Math.atan2(c.upPts[1][0], c.upH) / 2 * 180 / Math.PI;
       c.sideElev = Math.atan2(c.hs, c.rs) * 180 / Math.PI;
-      c.sideFacet = Math.atan2(c.rs, c.hs) / 2 * 180 / Math.PI;
+      c.sideFacetLow = Math.atan2(c.sideR, c.sidePts[1][1]) / 2 * 180 / Math.PI;
+      c.sideFacetHigh = Math.atan2(c.sideR, c.sidePts[0][1]) / 2 * 180 / Math.PI;
       c.fitDia = Math.max(0, 2 * (c.Rv - c.e));  // largest part diagonal that fits
       c.partFits = s.part <= c.fitDia + 1e-9;
       c.fitCount = PARTS.filter(function (p) { return p[1] <= c.fitDia; }).length;
@@ -268,6 +326,7 @@
     function mm(x) { return (Math.round(x * 10) / 10).toFixed(1) + " mm"; }
     function deg(x) { return (Math.round(x * 10) / 10).toFixed(1) + " deg"; }
     function degRange(a, b) { return deg(a) === deg(b) ? deg(a) : deg(a) + " to " + deg(b); }
+    function pc(x) { var v = x * 100; return (v < 10 ? Math.round(v * 10) / 10 : Math.round(v)) + "%"; }
     function px(x) { return x >= 10 ? Math.round(x) : (Math.round(x * 10) / 10); }
     var NS = "http://www.w3.org/2000/svg";
     function el(name, attrs, text) {
@@ -309,30 +368,39 @@
       // Lights blocking the view
       var blocks = [];
       if (c.up.cone !== null && c.rMin < c.up.cone) blocks.push("The up light's inner opening is " + mm(2 * c.rMin) + " and the view is " + mm(2 * c.up.cone) + " wide at that height.");
-      if (c.side.cone !== null && c.rs < c.side.cone) blocks.push("The side light is " + mm(2 * c.rs) + " across and the view is " + mm(2 * c.side.cone) + " wide at that height.");
+      if (c.side.cone !== null && c.sideR < c.side.cone) blocks.push("The side light and its diffuser leave a " + mm(2 * c.sideR) + " opening and the view is " + mm(2 * c.side.cone) + " wide at that height.");
       if (c.h >= c.D) blocks.push("The up light is farther from the part than the lens, so the lens may shadow it.");
       add(blocks.length ? "bad" : "good", "View Clearance", blocks.length ? blocks.join(" ") : "Neither light reaches into the view cone.");
 
-      // Up light reflection
-      add(c.up.hit ? "bad" : "good", "Up Light Reflection",
-        c.up.hit ? "The ring reflects off a flat part starting " + mm(2 * c.up.zoneIn) + " across, and this part reaches " + mm(2 * Math.min(c.e + c.Rp, c.Rv)) + "."
-                 : !c.up.inView ? "The ring's reflection lands outside the view, so no flat part can show it."
-                 : "The ring's reflection starts " + mm(2 * c.up.zoneIn) + " across, outside this part.");
+      // Up light
+      var upBad = [], upWarn = [];
+      if (c.up.hit) upBad.push("It reflects off a flat part starting " + mm(2 * c.up.zoneIn) + " across, and this part reaches " + mm(2 * Math.min(c.e + c.Rp, c.Rv)) + ".");
+      if (c.upOff > c.ubeam / 2) upWarn.push("The part center is " + deg(c.upOff) + " off the LED axis, past the edge of the beam.");
+      add(upBad.length ? "bad" : upWarn.length ? "warn" : "good", "Up Light",
+        upBad.concat(upWarn).join(" ") || (!c.up.inView ? "Its reflection lands outside the view, so no flat part can show it."
+                                                         : "Its reflection starts " + mm(2 * c.up.zoneIn) + " across, outside this part."));
 
       // Side light
       var sideBad = [], sideWarn = [];
-      if (c.side.hit) sideBad.push("The ring reflects off a flat part at " + mm(2 * c.side.zoneIn) + " across.");
+      if (c.side.hit) sideBad.push("It reflects off a flat part starting " + mm(2 * c.side.zoneIn) + " across.");
       if (c.sideElev > c.beam / 2) sideBad.push("The part center is " + deg(c.sideElev) + " off the LED axis, outside the beam.");
       if (c.sideElev >= 45) sideWarn.push("The light arrives at " + deg(c.sideElev) + " from the part surface, which is not dark field.");
       add(sideBad.length ? "bad" : sideWarn.length ? "warn" : "good", "Side Light",
         sideBad.concat(sideWarn).join(" ") || "Light reaches the part center at " + deg(c.sideElev) + " from its surface, with no reflection on this part.");
+
+      // Diffusion
+      var worst = Math.max(c.upDif.ripple, c.sideDif.ripple);
+      add(worst > 0.2 ? "bad" : worst > 0.05 ? "warn" : "good", "Diffusion",
+        c.gap <= 0 ? "There is no gap, so every LED shows as its own bright spot."
+                   : "Brightness along the diffuser varies by " + pc(c.upDif.ripple) + " on the up light and " + pc(c.sideDif.ripple) + " on the side light." +
+                     (worst > 0.05 ? " A gap of " + mm(Math.max(c.upDif.evenGap, c.sideDif.evenGap)) + " would bring both under 5%." : ""));
       return list;
     }
 
     function drawSide(c) {
       var svg = document.getElementById("side");
       svg.innerHTML = "";
-      var half = Math.max(c.rMax, c.rs, c.e + c.Rp, c.Rv) * 1.14;
+      var half = Math.max(c.upPts[1][0], c.rs, c.e + c.Rp, c.Rv) * 1.14;
       var depth = Math.max(c.D, c.h, c.hs);
       var W = 560, padT = 44, padB = 34;
       var sc = (W / 2 - 8) / half;
@@ -345,16 +413,47 @@
       var sides = [-1, 1];
 
       // View cone, filled faintly so a light reaching into it is easy to see
-      svg.appendChild(el("polygon", { points: X(0) + "," + Y(c.D) + " " + X(-c.Rv) + "," + Y(0) + " " + X(c.Rv) + "," + Y(0), fill: WHITE, "fill-opacity": 0.07 }));
+      svg.appendChild(el("polygon", { points: X(0) + "," + Y(c.D) + " " + X(-c.Rv) + "," + Y(0) + " " + X(c.Rv) + "," + Y(0), fill: WHITE, "fill-opacity": 0.05 }));
       sides.forEach(function (s) {
         svg.appendChild(el("line", { x1: X(0), y1: Y(c.D), x2: X(s * c.Rv), y2: Y(0), stroke: FAINT, "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
       });
       svg.appendChild(el("line", { x1: 8, y1: Y(0), x2: W - 8, y2: Y(0), stroke: FAINT, "stroke-width": 1.5 }));
 
-      // Light paths to the part center
+      // Everything below the part plane is clipped to the drawing.
+      var defs = el("defs", {});
+      var clip = el("clipPath", { id: "clipSide" });
+      clip.appendChild(el("rect", { x: 0, y: Y(0), width: W, height: H - Y(0) }));
+      defs.appendChild(clip); svg.appendChild(defs);
+      var below = el("g", { "clip-path": "url(#clipSide)" });
+      svg.appendChild(below);
+
+      // Beam of each light: a wedge as wide as the LED beam angle
+      function wedge(ax, ay, dirDeg, beamDeg) {
+        var L = (half + depth) * sc * 2, b = Math.min(beamDeg, 178) / 2;
+        var a1 = (dirDeg - b) * Math.PI / 180, a2 = (dirDeg + b) * Math.PI / 180;
+        [a1, a2].forEach(function (a) {
+          below.appendChild(el("line", { x1: ax, y1: ay, x2: ax + L * Math.cos(a), y2: ay + L * Math.sin(a), stroke: BLUE, "stroke-opacity": 0.75, "stroke-width": 1.2 }));
+        });
+      }
       sides.forEach(function (s) {
-        svg.appendChild(el("line", { x1: X(s * (c.rMin + c.rMax) / 2), y1: Y(c.h), x2: X(0), y2: Y(0), stroke: BLUE, "stroke-width": 1.2, "stroke-opacity": 0.6 }));
-        svg.appendChild(el("line", { x1: X(s * c.rs), y1: Y(c.hs), x2: X(0), y2: Y(0), stroke: BLUE, "stroke-width": 1.2, "stroke-opacity": 0.6 }));
+        wedge(X(s * c.rMid), Y(c.h), -90, c.ubeam);                 // up light points at the part plane
+        wedge(X(s * c.rs), Y(c.hs), s > 0 ? 180 : 0, c.beam);       // side light points at the axis
+      });
+
+      // Paths that put a reflection of each light into the lens
+      [c.up, c.side].forEach(function (z) {
+        [[z.pts[0], z.zoneIn], [z.pts[1], z.zoneOut]].forEach(function (pair) {
+          if (pair[1] > half) return;
+          sides.forEach(function (s) {
+            svg.appendChild(el("polyline", { points: X(s * pair[0][0]) + "," + Y(pair[0][1]) + " " + X(s * pair[1]) + "," + Y(0) + " " + X(0) + "," + Y(c.D), fill: "none", stroke: YELLOW, "stroke-width": 1.3, "stroke-linejoin": "round" }));
+          });
+        });
+      });
+
+      // Diffusers: the lit stretch of each sheet
+      if (c.gap > 0) sides.forEach(function (s) {
+        svg.appendChild(el("line", { x1: X(s * c.upPts[0][0]), y1: Y(c.upH), x2: X(s * c.upPts[1][0]), y2: Y(c.upH), stroke: WHITE, "stroke-width": 2.5, "stroke-linecap": "round" }));
+        svg.appendChild(el("line", { x1: X(s * c.sideR), y1: Y(c.sidePts[0][1]), x2: X(s * c.sideR), y2: Y(c.sidePts[1][1]), stroke: WHITE, "stroke-width": 2.5, "stroke-linecap": "round" }));
       });
 
       // Part
@@ -486,10 +585,15 @@
       html += row("Up Light Angle", "At the part center, from the part surface", degRange(c.upElevLow, c.upElevHigh));
       html += row("Side Light Angle", "Under 45 deg is dark field", deg(c.sideElev));
       html += row("Up Light Reflection Zone", "Diameter on a flat part", mm(2 * c.up.zoneIn) + " to " + mm(2 * c.up.zoneOut));
-      html += row("Side Light Reflection Zone", "", mm(2 * c.side.zoneIn));
+      html += row("Side Light Reflection Zone", "", mm(2 * c.side.zoneIn) + " to " + mm(2 * c.side.zoneOut));
       html += row("Largest Reflection Free Part", "Flat part at this offset", (c.up.inView || c.side.inView) ? mm(Math.max(0, 2 * (Math.min(c.up.zoneIn, c.side.zoneIn, c.Rv) - c.e))) : "Whole view");
       html += row("Surface Tilts Lit By Up Light", "Lead bends, ball sides, and chamfers at these tilts look bright", degRange(c.upFacetLow, c.upFacetHigh));
-      html += row("Surface Tilts Lit By Side Light", "", deg(c.sideFacet));
+      html += row("Surface Tilts Lit By Side Light", "", degRange(c.sideFacetLow, c.sideFacetHigh));
+      html += row("LED Spacing", "Up light, then side light", mm(c.upDif.pitch) + " and " + mm(c.sideDif.pitch));
+      html += row("Brightness Variation Along Diffuser", "Up light, then side light. Under 5% looks even", pc(c.upDif.ripple) + " and " + pc(c.sideDif.ripple));
+      html += row("Gap For Even Light", "Smallest gap that gets each light under 5%", mm(c.upDif.evenGap) + " and " + mm(c.sideDif.evenGap));
+      html += row("Reflection Brightness", "Compared with a bare LED. Up light, then side light", pc(c.upDif.dim) + " and " + pc(c.sideDif.dim));
+      html += row("Light Through Diffuser", "Assumes 0.2 mm of white PLA passes half", pc(c.upDif.trans));
       if (c.up.cone !== null) html += row("View Width At Up Light", "The inner opening must be larger", mm(2 * c.up.cone));
       if (c.side.cone !== null) html += row("View Width At Side Light", "The ring must be larger", mm(2 * c.side.cone));
       document.getElementById("results").innerHTML = html;
