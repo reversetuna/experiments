@@ -70,6 +70,11 @@
     td .sub { display: block; font-weight: 400; color: var(--muted); }
     .no td:last-child { color: var(--pink); font-weight: 700; }
     .parts-note { margin-bottom: 8px; }
+    button.pkg { padding: 0; background: none; border: 0; border-radius: 0; color: var(--text); font-size: inherit; font-weight: 400; text-align: left; text-decoration: underline; text-decoration-color: var(--yellow); text-underline-offset: 3px; }
+    button.pkg:hover { color: var(--yellow); filter: none; }
+    tr.picked td { background: var(--band); }
+    .field.pick { grid-template-columns: minmax(0, 1fr) 154px; }
+    .field.pick select { width: 100%; padding: 3px 6px; font-size: 14px; border-width: 1px; border-radius: 4px; }
     details { margin-top: 16px; }
     details summary { cursor: pointer; font-weight: 700; color: var(--yellow); margin-bottom: 8px; }
     .notes { margin-top: 40px; max-width: 78ch; }
@@ -122,6 +127,7 @@
         <div>
           <h2>Common Parts</h2>
           <p id="partsNote" class="parts-note"></p>
+          <p class="key" style="margin: 0 0 8px">Click a package to use its size as the part.</p>
           <table id="parts"></table>
           <details>
             <summary>Show Every Listed Package</summary>
@@ -189,6 +195,11 @@
     var form = document.getElementById("inputs");
     var state = {};
     var params = new URLSearchParams(location.search);
+    // Settings are kept in this browser between visits. A link with settings in it wins over them.
+    var KEY = "optics-checker-settings";
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (err) { saved = {}; }
+    var fromLink = Array.from(params.keys()).length > 0;
 
     var groupName = "";
     FIELDS.forEach(function (f) {
@@ -201,7 +212,7 @@
         groupName = f.group;
         return;
       }
-      var v = parseFloat(params.get(f.id));
+      var v = parseFloat(fromLink ? params.get(f.id) : saved[f.id]);
       state[f.id] = isFinite(v) ? v : f.def;
       var wrap = document.createElement("div");
       wrap.className = "field";
@@ -219,6 +230,34 @@
         var x = parseFloat(n.value);
         if (!isFinite(x) || x <= 0 && f.min > 0) return;
         state[f.id] = x; r.value = x; update();
+      });
+    });
+
+    function setPart(d) {
+      state.part = d;
+      document.getElementById("r_part").value = d;
+      document.getElementById("n_part").value = d;
+      update();
+    }
+    (function () {
+      var wrap = document.createElement("div");
+      wrap.className = "field pick";
+      wrap.innerHTML = '<label for="pkg">Package</label><select id="pkg"><option value="">Custom Size</option>' +
+        PARTS.map(function (p) { return '<option value="' + p[0] + '">' + p[0] + " (" + p[1].toFixed(1) + " mm)</option>"; }).join("") + "</select>";
+      var before = document.getElementById("r_part").closest(".field");
+      form.insertBefore(wrap, before);
+      wrap.querySelector("select").addEventListener("change", function (ev) {
+        var hit = PARTS.filter(function (p) { return p[0] === ev.target.value; })[0];
+        if (hit) setPart(hit[1]);
+      });
+    })();
+    // Clicking a package in either table loads its size and brings the drawings back into view.
+    ["parts", "allParts"].forEach(function (id) {
+      document.getElementById(id).addEventListener("click", function (ev) {
+        var btn = ev.target.closest("button[data-d]");
+        if (!btn) return;
+        setPart(parseFloat(btn.getAttribute("data-d")));
+        document.querySelector(".layout").scrollIntoView({ behavior: "smooth", block: "start" });
       });
     });
 
@@ -594,7 +633,7 @@
 
       function partRow(p) {
         var over = (p[1] - c.fitDia) / 2;
-        return '<tr class="' + (over > 0 ? "no" : "") + '"><td>' + p[0] + "</td><td>" + p[1].toFixed(1) + " mm</td><td>" + (over > 0 ? "Clipped " + mm(over) : "Fits") + "</td></tr>";
+        return '<tr class="' + (over > 0 ? "no" : "") + (Math.abs(p[1] - state.part) < 0.05 ? " picked" : "") + '"><td><button type="button" class="pkg" data-d="' + p[1] + '">' + p[0] + "</button></td><td>" + p[1].toFixed(1) + " mm</td><td>" + (over > 0 ? "Clipped " + mm(over) : "Fits") + "</td></tr>";
       }
       var head = "<tr><th>Package</th><th>Diagonal</th><th>Fit</th></tr>";
       var missing = PARTS.filter(function (p) { return p[1] > c.fitDia; });
@@ -603,6 +642,11 @@
         : "All " + PARTS.length + " listed packages fit.";
       document.getElementById("parts").innerHTML = missing.length ? head + missing.map(partRow).join("") : "";
       document.getElementById("allParts").innerHTML = head + PARTS.map(partRow).join("");
+
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (err) { /* storage is unavailable, carry on */ }
+      var pkg = document.getElementById("pkg");
+      var match = PARTS.filter(function (p) { return Math.abs(p[1] - state.part) < 0.05; })[0];
+      pkg.value = match ? match[0] : "";
 
       var q = new URLSearchParams();
       FIELDS.forEach(function (f) { if (!f.group && state[f.id] !== f.def) q.set(f.id, state[f.id]); });
