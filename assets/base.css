@@ -1,21 +1,35 @@
-/* Shared base styles for the homepage and for every page in this repo. */
+/* Shared base styles for the homepage and for every page in this repo.
+   The look is a chalkboard: a dark green board, chalk white text, and
+   yellow chalk for the one thing that matters on the page. */
 @font-face {
-  font-family: "Figtree";
-  src: url("fonts/figtree.woff2") format("woff2");
-  font-weight: 300 900;
+  font-family: "Recursive";
+  src: url("fonts/recursive-casl.woff2") format("woff2");
+  font-weight: 300 1000;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Recursive Mono";
+  src: url("fonts/recursive-mono.woff2") format("woff2");
+  font-weight: 300 1000;
   font-style: normal;
   font-display: swap;
 }
 
 :root {
-  --bg: #fdfdfd;
-  --text: #000000;
-  --muted: #5c5c5c;
-  --line: #e6e6e6;
-  --band: #f4f4f4;
-  --gold: #daa520;
-  --gold-text: #af8000;
+  --bg: #1c2b26;
+  --panel: #142019;
+  --text: #f3f0e6;
+  --muted: #a8b9ae;
+  --line: #40574c;
+  --band: #24372f;
+  --yellow: #f6d868;
+  --pink: #f39a9a;
+  --blue: #93d3ea;
   --page: 1100px;
+  --casual: "MONO" 0, "CASL" 1;
+  --plain: "MONO" 0, "CASL" 0;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -26,18 +40,21 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Figtree", sans-serif;
+  font-family: "Recursive", sans-serif;
+  font-variation-settings: var(--plain);
   font-size: 16px;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
-h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.1; }
-h1 { font-size: 48px; }
+h1, h2, h3 { margin: 0; font-weight: 800; line-height: 1.1; font-variation-settings: var(--casual); }
+h1 { font-size: 44px; letter-spacing: -0.01em; }
 h2 { font-size: 24px; }
-h3 { font-size: 16px; }
+h3 { font-size: 17px; }
 p { margin: 0; }
 
-a { color: inherit; }
+a { color: inherit; text-decoration-color: var(--yellow); text-underline-offset: 3px; }
+
+code, pre, kbd { font-family: "Recursive Mono", ui-monospace, monospace; }
 
 .page {
   max-width: var(--page);
@@ -51,51 +68,57 @@ a { color: inherit; }
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  height: 56px;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
+  height: 60px;
+  font-size: 15px;
+  font-variation-settings: var(--casual);
+  font-weight: 600;
 }
-.bar a { text-decoration: none; }
+.bar a { text-decoration: none; color: var(--yellow); }
 .bar a:hover { text-decoration: underline; }
 
 button, input, select, textarea {
   font: inherit;
+  font-variation-settings: inherit;
   color: inherit;
-  border-radius: 0;
 }
 
 input[type="text"], input[type="search"], input[type="number"], select, textarea {
-  padding: 12px 16px;
-  background: #fff;
-  border: 1px solid #000;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 2px solid var(--text);
+  border-radius: 10px;
   outline: none;
 }
-input:focus, select:focus, textarea:focus {
-  outline: 2px solid var(--gold);
-  outline-offset: -2px;
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
 }
+input[type="range"] { accent-color: var(--yellow); }
 
 button, .button {
   display: inline-block;
-  padding: 16px 24px;
-  background: var(--gold);
-  color: #000;
-  border: 0;
-  font-size: 14px;
-  font-weight: 700;
+  padding: 12px 22px;
+  background: var(--yellow);
+  color: var(--panel);
+  border: 2px solid var(--yellow);
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 800;
+  font-variation-settings: var(--casual);
   text-decoration: none;
   cursor: pointer;
 }
-button.secondary, .button.secondary { background: #000; color: var(--gold); }
+button.secondary, .button.secondary { background: transparent; color: var(--text); border-color: var(--text); }
+button:hover, .button:hover { filter: brightness(1.08); }
+button.secondary:hover, .button.secondary:hover { background: var(--band); filter: none; }
 
-table { border-collapse: collapse; font-size: 14px; }
-th, td { padding: 10px 15px; border-bottom: 1px solid var(--line); text-align: left; }
-th { font-weight: 700; }
+table { border-collapse: collapse; font-size: 15px; }
+th, td { padding: 10px 14px; border-bottom: 2px dotted var(--line); text-align: left; }
+th { font-weight: 800; font-variation-settings: var(--casual); }
 
 .footer {
   margin-top: 96px;
   padding: 24px 0 48px;
-  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 14px;
 }

@@ -9,7 +9,7 @@
     :root { --page: 1400px; }
     [hidden] { display: none !important; }
     main { padding: 32px 0 0; }
-    main h1 { font-size: 32px; }
+    main h1 { font-size: 36px; }
     main h2 { margin-bottom: 16px; }
     main h3 { margin: 24px 0 8px; }
 
@@ -18,16 +18,17 @@
     .layout { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 48px; align-items: start; }
     @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
     section { margin-bottom: 40px; }
-    .wide { border-top: 1px solid var(--line); padding-top: 32px; }
+    .wide { border-top: 2px dotted var(--line); padding-top: 32px; }
 
-    main button { padding: 10px 14px; background: #fff; border: 1px solid #000; white-space: nowrap; }
-    main button:hover { background: #efefef; }
-    main button.primary { background: var(--gold); border-color: var(--gold); padding: 14px 24px; }
-    main button.on { background: #000; color: #fff; }
-    main button:disabled { opacity: 0.35; cursor: default; background: #fff; }
+    main button { padding: 9px 14px; background: transparent; color: var(--text); border: 2px solid var(--text); white-space: nowrap; font-weight: 700; }
+    main button:hover { background: var(--band); filter: none; }
+    main button.primary { background: var(--yellow); color: var(--panel); border-color: var(--yellow); padding: 13px 24px; }
+    main button.primary:hover { background: var(--yellow); filter: brightness(1.08); }
+    main button.on { background: var(--blue); border-color: var(--blue); color: var(--panel); }
+    main button:disabled { opacity: 0.35; cursor: default; }
     main input[type="text"], main input[type="number"], main select { padding: 9px 12px; font-size: 14px; }
     main input[type="number"] { width: 90px; }
-    main input[type="range"] { accent-color: #000; }
+    
     label { font-size: 14px; }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
     .row .grow { flex: 1; min-width: 120px; }
@@ -35,9 +36,9 @@
     .value { font-weight: 600; font-variant-numeric: tabular-nums; }
 
     /* Camera */
-    .view { position: relative; background: #efefef; aspect-ratio: 16 / 9; margin-bottom: 16px; overflow: hidden; }
+    .view { position: relative; background: var(--panel); aspect-ratio: 16 / 9; margin-bottom: 16px; overflow: hidden; border-radius: 16px; }
     .view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
-    .view .h, .view .v { position: absolute; background: var(--gold); pointer-events: none; }
+    .view .h, .view .v { position: absolute; background: var(--yellow); pointer-events: none; }
     .view .h { left: 0; right: 0; top: 50%; height: 1px; }
     .view .v { top: 0; bottom: 0; left: 50%; width: 1px; }
     .field { display: grid; grid-template-columns: 170px minmax(0, 1fr) 90px; gap: 12px; align-items: center; margin-bottom: 8px; font-size: 14px; }
@@ -45,7 +46,7 @@
     .field .value { text-align: right; }
     details { font-size: 14px; margin-top: 12px; }
     details summary { cursor: pointer; font-weight: 600; }
-    details pre { margin: 8px 0 0; padding: 12px; border: 1px solid #000; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+    details pre { margin: 8px 0 0; padding: 12px; background: var(--panel); border-radius: 12px; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
 
     /* Jog */
     .jog { display: flex; gap: 32px; align-items: center; margin: 16px 0; }
@@ -62,8 +63,8 @@
     .result { font-size: 14px; margin: 8px 0 0; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
 
     /* Console */
-    #log { height: 300px; overflow-y: auto; border: 1px solid #000; padding: 8px 12px; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: pre-wrap; word-break: break-all; }
-    #log .tx { font-weight: 600; }
+    #log { height: 300px; overflow-y: auto; background: var(--panel); border-radius: 12px; padding: 10px 14px; font-family: "Recursive Mono", ui-monospace, monospace; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+    #log .tx { font-weight: 700; color: var(--yellow); }
   </style>
 </head>
 <body>

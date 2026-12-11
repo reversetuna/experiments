@@ -14,30 +14,31 @@
     @media (max-width: 860px) { .layout { grid-template-columns: 1fr; gap: 32px; } }
 
     .field { margin-bottom: 18px; }
-    .field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .field label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
     .field .row { display: flex; align-items: center; gap: 12px; }
-    .field input[type="range"] { flex: 1; min-width: 0; accent-color: #000; }
-    .field input[type="number"] { width: 84px; padding: 8px 10px; font-size: 14px; }
+    .field input[type="range"] { flex: 1; min-width: 0; }
+    .field input[type="number"] { width: 88px; padding: 7px 10px; font-size: 15px; }
     .field .unit { font-size: 14px; width: 28px; }
-    .field select { width: 100%; padding: 8px 10px; font-size: 14px; }
-    .group-title { font-size: 16px; font-weight: 600; margin: 28px 0 14px; padding-top: 20px; border-top: 1px solid var(--line); }
+    .field select { width: 100%; padding: 8px 10px; font-size: 15px; }
+    .group-title { font-size: 20px; font-weight: 800; font-variation-settings: var(--casual); color: var(--blue); margin: 28px 0 14px; padding-top: 20px; border-top: 2px dotted var(--line); }
     .group-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
     .reset { margin-top: 8px; }
 
-    .verdict { border: 2px solid #000; padding: 18px 22px; margin-bottom: 28px; }
-    .verdict.glint { border-color: var(--gold); }
-    .verdict .big { font-size: 32px; font-weight: 600; line-height: 1.1; }
+    .verdict { border: 3px solid var(--text); border-radius: 16px; padding: 18px 22px; margin-bottom: 28px; }
+    .verdict.glint { border-color: var(--yellow); }
+    .verdict.glint .big { color: var(--yellow); }
+    .verdict .big { font-size: 34px; font-weight: 900; line-height: 1.1; font-variation-settings: var(--casual); }
     .verdict .why { margin-top: 8px; font-size: 16px; }
-    .warn { margin: -12px 0 28px; padding: 12px 16px; background: #000; color: #f1f1f1; font-size: 14px; }
+    .warn { margin: -12px 0 28px; padding: 12px 16px; background: var(--pink); color: var(--panel); border-radius: 12px; font-size: 15px; font-weight: 600; }
 
     .views { display: grid; grid-template-columns: 1.55fr 1fr; gap: 32px; align-items: start; margin-bottom: 32px; }
     @media (max-width: 620px) { .views { grid-template-columns: 1fr; } }
-    .views h2, .results h2, .notes h2 { font-size: 16px; margin-bottom: 12px; }
+    .views h2, .results h2, .notes h2 { font-size: 20px; margin-bottom: 12px; }
     svg { display: block; width: 100%; height: auto; }
-    svg text { font-family: "Figtree", sans-serif; font-size: 19px; fill: #000; }
+    svg text { font-family: "Recursive", sans-serif; font-variation-settings: var(--casual); font-weight: 600; font-size: 19px; fill: var(--text); }
 
     .results table { width: 100%; }
-    .results td:last-child { text-align: right; white-space: nowrap; font-weight: 600; }
+    .results td:last-child { text-align: right; white-space: nowrap; font-weight: 700; }
     .results td .sub { display: block; font-weight: 400; color: var(--muted); }
     .notes { margin-top: 40px; max-width: 78ch; }
     .notes ul { margin: 0; padding-left: 20px; }
@@ -85,6 +86,7 @@
           <li>This is the worst case. The part is treated as a perfect flat mirror, and the LEDs as bare emitters with no diffuser.</li>
           <li>A diffuser makes each glint dimmer and softer, but it also makes the light source wider. Enter the diameters of the lit diffuser edges to see where the softened reflection can land.</li>
           <li>For a strip of LEDs facing inward, set both LED diameters to the strip diameter and use the height of the strip for the ring distance.</li>
+          <li>The part is drawn as a square whose diagonal is the part diameter, so its corners reach the full diameter at any rotation.</li>
           <li>The lens is treated as a single point on the optical axis. The view is treated as a circle as wide as the short side of a 16:9 image, so a part inside it is fully seen at any rotation.</li>
           <li>Surface tilt covers a part that hangs at an angle on the nozzle. The check takes every tilt from zero up to the value entered, in any direction.</li>
         </ul>
@@ -272,37 +274,37 @@
 
       // View cone
       [-1, 1].forEach(function (s) {
-        svg.appendChild(el("line", { x1: X(0), y1: Y(c.D), x2: X(s * c.Rv), y2: Y(0), stroke: "#bdbdbd", "stroke-width": 1, "stroke-dasharray": "5 4" }));
+        svg.appendChild(el("line", { x1: X(0), y1: Y(c.D), x2: X(s * c.Rv), y2: Y(0), stroke: "#6f877a", "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
       });
       // Part plane
-      svg.appendChild(el("line", { x1: 8, y1: Y(0), x2: W - 8, y2: Y(0), stroke: "#bdbdbd", "stroke-width": 1 }));
+      svg.appendChild(el("line", { x1: 8, y1: Y(0), x2: W - 8, y2: Y(0), stroke: "#6f877a", "stroke-width": 1.5 }));
 
       // Rays: LED edge to part plane to lens, both sides
       var zo = Math.min(c.zoneOut, half);
       [-1, 1].forEach(function (s) {
-        [[c.rMin, c.zoneIn, "#000"], [c.rMax, zo, "#8a8a8a"]].forEach(function (r) {
+        [[c.rMin, c.zoneIn, "#f3f0e6"], [c.rMax, zo, "#a8b9ae"]].forEach(function (r) {
           if (c.t !== 0) return;
           svg.appendChild(el("polyline", {
             points: X(s * r[0]) + "," + Y(c.h) + " " + X(s * r[1]) + "," + Y(0) + " " + X(0) + "," + Y(c.D),
-            fill: "none", stroke: r[2], "stroke-width": 1
+            fill: "none", stroke: r[2], "stroke-width": 1.5, "stroke-linejoin": "round"
           }));
         });
       });
 
       // Part
-      svg.appendChild(el("rect", { x: X(c.e - c.Rp), y: Y(0) - 9, width: Math.max(1, 2 * c.Rp * sc), height: 9, fill: "#000" }));
+      svg.appendChild(el("rect", { x: X(c.e - c.Rp), y: Y(0) - 9, width: Math.max(1, 2 * c.Rp * sc), height: 9, rx: 2, fill: "#f3f0e6" }));
       // Glint zone on the part plane
       [-1, 1].forEach(function (s) {
         var a = s * c.zoneIn, b = s * zo;
-        svg.appendChild(el("rect", { x: X(Math.min(a, b)), y: Y(0), width: Math.max(1, Math.abs(b - a) * sc), height: 6, fill: "#DAA520" }));
+        svg.appendChild(el("rect", { x: X(Math.min(a, b)), y: Y(0), width: Math.max(1, Math.abs(b - a) * sc), height: 7, rx: 2, fill: "#f6d868" }));
       });
       // LED ring
       [-1, 1].forEach(function (s) {
         var a = s * c.rMin, b = s * c.rMax;
-        svg.appendChild(el("rect", { x: X(Math.min(a, b)) - (c.rMax === c.rMin ? 3 : 0), y: Y(c.h) - 3, width: Math.max(6, Math.abs(b - a) * sc), height: 6, fill: "#000" }));
+        svg.appendChild(el("rect", { x: X(Math.min(a, b)) - (c.rMax === c.rMin ? 3 : 0), y: Y(c.h) - 3, width: Math.max(6, Math.abs(b - a) * sc), height: 7, rx: 3, fill: "#93d3ea" }));
       });
       // Lens
-      svg.appendChild(el("rect", { x: X(0) - 12, y: Y(c.D) - 2, width: 24, height: 12, fill: "#000" }));
+      svg.appendChild(el("rect", { x: X(0) - 12, y: Y(c.D) - 2, width: 24, height: 12, rx: 3, fill: "#f3f0e6" }));
 
       // Labels
       svg.appendChild(el("text", { x: X(c.e), y: Y(0) - 18, "text-anchor": "middle" }, "Part"));
@@ -321,24 +323,27 @@
       var clipV = el("clipPath", { id: "clipView" });
       clipV.appendChild(el("circle", { cx: cx, cy: cx, r: c.Rv * sc }));
       var clipP = el("clipPath", { id: "clipPart" });
-      clipP.appendChild(el("circle", { cx: cx + c.e * sc, cy: cx, r: c.Rp * sc }));
+      // The part is drawn as a square whose diagonal is the part diameter.
+      var side = c.Rp * Math.SQRT2 * sc;
+      var sq = { x: cx + c.e * sc - side / 2, y: cx - side / 2, width: side, height: side };
+      clipP.appendChild(el("rect", sq));
       defs.appendChild(clipV); defs.appendChild(clipP);
       svg.appendChild(defs);
 
       var g = el("g", { "clip-path": "url(#clipView)" });
-      g.appendChild(el("rect", { x: 0, y: 0, width: S, height: S, fill: "#fff" }));
+      g.appendChild(el("rect", { x: 0, y: 0, width: S, height: S, fill: "#142019" }));
       // Part
-      g.appendChild(el("circle", { cx: cx + c.e * sc, cy: cx, r: c.Rp * sc, fill: "#000" }));
+      g.appendChild(el("rect", { x: sq.x, y: sq.y, width: sq.width, height: sq.height, fill: "#f3f0e6" }));
       // Glint on the part
       var mid = (c.zoneIn + c.zoneOut) / 2, wid = c.zoneOut - c.zoneIn;
       var gp = el("g", { "clip-path": "url(#clipPart)" });
-      gp.appendChild(el("circle", { cx: cx, cy: cx, r: Math.max(0.5, mid * sc), fill: "none", stroke: "#DAA520", "stroke-width": Math.max(1.5, wid * sc) }));
+      gp.appendChild(el("circle", { cx: cx, cy: cx, r: Math.max(0.5, mid * sc), fill: "none", stroke: "#f6d868", "stroke-width": Math.max(1.5, wid * sc) }));
       g.appendChild(gp);
       // Where the zone would land off the part
-      g.appendChild(el("circle", { cx: cx, cy: cx, r: c.zoneIn * sc, fill: "none", stroke: "#8a8a8a", "stroke-width": 1, "stroke-dasharray": "4 4" }));
-      g.appendChild(el("circle", { cx: cx, cy: cx, r: c.zoneOut * sc, fill: "none", stroke: "#8a8a8a", "stroke-width": 1, "stroke-dasharray": "4 4" }));
+      g.appendChild(el("circle", { cx: cx, cy: cx, r: c.zoneIn * sc, fill: "none", stroke: "#a8b9ae", "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
+      g.appendChild(el("circle", { cx: cx, cy: cx, r: c.zoneOut * sc, fill: "none", stroke: "#a8b9ae", "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
       svg.appendChild(g);
-      svg.appendChild(el("circle", { cx: cx, cy: cx, r: c.Rv * sc, fill: "none", stroke: "#000", "stroke-width": 1.5 }));
+      svg.appendChild(el("circle", { cx: cx, cy: cx, r: c.Rv * sc, fill: "none", stroke: "#f3f0e6", "stroke-width": 3 }));
     }
 
     function row(label, sub, value) {

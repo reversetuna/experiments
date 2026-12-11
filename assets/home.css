@@ -1,39 +1,43 @@
-/* Homepage only. A dark, narrow page with a large title and one row per experiment.
-   The pages inside each experiment keep the light styles from base.css. */
-:root {
-  --page: 960px;
-  --bg: #0d0d0d;
-  --text: #f1f1f1;
-  --muted: #9a9a9a;
-  --rule: #3d3d3d;
-  color-scheme: dark;
-}
+/* Homepage only. A big chalk title and one row per experiment. */
+:root { --page: 960px; }
 
-.intro { padding: 112px 0 32px; border-bottom: 4px solid var(--text); }
-.intro h1 { font-size: 104px; line-height: 0.95; letter-spacing: -0.03em; }
-.intro p { margin-top: 24px; max-width: 480px; color: var(--muted); }
+.intro { padding: 96px 0 40px; }
+.intro h1 {
+  display: inline-block;
+  font-size: 96px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-decoration: underline wavy var(--yellow) 5px;
+  text-underline-offset: 14px;
+  text-decoration-skip-ink: none;
+  padding-bottom: 26px;
+}
+.intro p { margin-top: 12px; max-width: 480px; color: var(--muted); font-size: 18px; }
 
 .entry {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 130px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 120px;
   gap: 32px;
   align-items: baseline;
-  padding: 28px 0;
-  border-bottom: 1px solid var(--rule);
+  padding: 26px 16px;
+  margin: 0 -16px;
+  border-bottom: 2px dotted var(--line);
+  border-radius: 12px;
   text-decoration: none;
 }
-.entry h2 { font-size: 32px; }
-.entry:hover h2 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
-.entry:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.entry .category { font-size: 14px; text-align: right; color: var(--muted); }
+.entry h2 { font-size: 28px; }
+.entry p { color: var(--muted); }
+.entry:hover { background: var(--band); }
+.entry:hover h2 { color: var(--yellow); }
+.entry .category { font-size: 14px; text-align: right; color: var(--blue); font-variation-settings: var(--casual); font-weight: 600; }
 
 .empty { margin-top: 48px; }
-.footer { border-top: 0; }
 
 @media (max-width: 760px) {
-  .intro { padding: 56px 0 24px; }
-  .intro h1 { font-size: 52px; }
-  .entry { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 24px 0; }
+  .intro { padding: 48px 0 24px; }
+  .intro h1 { font-size: 52px; text-decoration-thickness: 4px; }
+  .entry { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 22px 16px; }
   .entry h2 { font-size: 24px; }
   .entry .category { text-align: left; }
 }
