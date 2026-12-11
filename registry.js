@@ -32,5 +32,11 @@ window.ENTRIES = [
     path: "jog-vision/",
     description: "Jog a motion controller over Web Serial and switch its lights, air, and feeders, next to a live camera view with exposure control.",
     category: "Hardware"
+  },
+  {
+    name: "Ring Light Glint Calculator",
+    path: "glint/",
+    description: "Work out where a ring of LEDs shows up as a reflection on a flat shiny part under a camera, from the ring size and the distances.",
+    category: "Optics"
   }
 ];
