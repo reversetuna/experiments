@@ -46,6 +46,7 @@
     @media (max-width: 620px) { .views { grid-template-columns: 1fr; } }
     svg { display: block; width: 100%; height: auto; }
     .key { margin-top: 10px; font-size: 14px; color: var(--muted); }
+    .full { margin-bottom: 32px; }
     svg text { font-family: "Literata", serif; font-weight: 600; font-size: 19px; fill: var(--text); }
 
     .tables { display: grid; grid-template-columns: 1fr; gap: 32px; }
@@ -91,6 +92,12 @@
             </div>
           </div>
 
+          <div class="full">
+            <h2>Full Frame</h2>
+            <svg id="frame" role="img" aria-label="The whole camera image with the part in it"></svg>
+            <p class="key">The solid outline is the whole image. The dashed circle is the area that is safe at any rotation. A dashed coral outline shows any of the part that falls outside the image.</p>
+          </div>
+
           <div class="tables">
             <div>
               <h2>Numbers</h2>
@@ -112,7 +119,7 @@
       <div class="notes">
         <h2>Assumptions</h2>
         <ul>
-          <li>The view is a circle as wide as the short side of the image, so a part inside it is fully seen at any rotation. The lens angle is the vertical field of view.</li>
+          <li>The camera view is a circle as wide as the short side of the image, so a part inside it is fully seen at any rotation. The lens angle is the vertical field of view. The full frame is as wide as the image width and height make it.</li>
           <li>An 0201 is 0.6 by 0.3 mm. Under 6 pixels across its short side is flagged as a problem, and under 10 as marginal. These limits are a judgment, not a standard.</li>
           <li>A part fits when its diagonal plus the part offset on both sides is inside the view. Part sizes are nominal and include leads.</li>
           <li>The Common Parts percentage is the share of the listed packages that fit, from 01005 chips up to 27 mm BGAs. Every package counts the same, however often it is used. 85% or more counts as good, and under 60% counts as a problem.</li>
@@ -122,6 +129,7 @@
           <li>LED spacing assumes the LEDs sit evenly around one circle. For the up light that circle is halfway between the inner and outer diameters.</li>
           <li>The side light is a ring of LEDs facing inward. It counts as dark field when its light reaches the part center at under 45 degrees from the part surface.</li>
           <li>The part is drawn as a square whose diagonal is the part diameter. The lens is treated as a single point on the optical axis.</li>
+          <li>In the full frame, the part offset pushes the part toward the top edge, which is the worst direction. A square part reaches its full diagonal only when a corner points at that edge, so a part larger than the frame height still fits at some rotations. Part Fit is marginal when it clips at some rotations and a problem when it clips at all of them.</li>
           <li>Surface tilt covers a part that hangs at an angle on the nozzle. The reflection checks take every tilt from zero up to the value entered, in any direction.</li>
         </ul>
       </div>
@@ -135,6 +143,7 @@
       { id: "D", label: "Lens Distance From Part", unit: "mm", min: 10, max: 300, step: 0.5, def: 67.5 },
       { id: "fov", label: "Lens Vertical Field Of View", unit: "deg", min: 2, max: 120, step: 0.1, def: 25 },
       { id: "rows", label: "Image Height", unit: "px", min: 240, max: 4320, step: 1, def: 1080 },
+      { id: "cols", label: "Image Width", unit: "px", min: 240, max: 7680, step: 1, def: 1920 },
       { group: "Up Light" },
       { id: "dmax", label: "LED Ring Outer Diameter", unit: "mm", min: 5, max: 200, step: 0.5, def: 70 },
       { id: "dmin", label: "LED Ring Inner Diameter", unit: "mm", min: 0, max: 200, step: 0.5, def: 50 },
@@ -153,6 +162,7 @@
       { group: "Part" },
       { id: "part", label: "Part Diameter", unit: "mm", min: 0.2, max: 120, step: 0.1, def: 20 },
       { id: "off", label: "Part Offset From Center", unit: "mm", min: 0, max: 20, step: 0.1, def: 1 },
+      { id: "rot", label: "Part Rotation", unit: "deg", min: 0, max: 90, step: 1, def: 0 },
       { id: "tilt", label: "Surface Tilt", unit: "deg", min: 0, max: 20, step: 0.1, def: 0 }
     ];
 
@@ -318,6 +328,14 @@
       c.sideFacetHigh = Math.atan2(c.sideR, c.sidePts[0][1]) / 2 * 180 / Math.PI;
       c.fitDia = Math.max(0, 2 * (c.Rv - c.e));  // largest part diagonal that fits
       c.partFits = s.part <= c.fitDia + 1e-9;
+      c.rot = s.rot;
+      c.Rw = c.Rv * Math.max(1, s.cols / c.rows);          // half of the long side of the frame
+      // Share of rotations at which a square part, offset toward the top of the frame, loses a corner.
+      // Its half height is R * cos(a), where a is how far the nearest corner is from straight up (0 to 45 deg).
+      var ratio = c.Rp > 0 ? (c.Rv - c.e) / c.Rp : 2;
+      c.clipShare = ratio >= 1 ? 0 : ratio <= Math.SQRT1_2 ? 1 : Math.acos(ratio) / (Math.PI / 4);
+      var a = Math.abs(((c.rot % 90) + 90) % 90 - 45) * Math.PI / 180;   // 0 when a corner points straight up
+      c.clipNow = Math.max(0, c.Rp * Math.cos(a) + c.e - c.Rv);
       c.fitCount = PARTS.filter(function (p) { return p[1] <= c.fitDia; }).length;
       return c;
     }
@@ -355,9 +373,9 @@
       add(c.short0201 < 6 ? "bad" : c.short0201 < 10 ? "warn" : "good", "0201 Resolution", res);
 
       // This part fits
-      add(c.partFits ? "good" : "bad", "Part Fit",
-        c.partFits ? "The part and its offset fit inside the " + mm(2 * c.Rv) + " view."
-                   : "The part needs " + mm(2 * (c.Rp + c.e)) + " and the view is " + mm(2 * c.Rv) + ". Each corner is clipped by up to " + mm(c.Rp + c.e - c.Rv) + ".");
+      add(c.partFits ? "good" : c.clipShare < 1 ? "warn" : "bad", "Part Fit",
+        c.partFits ? "The part and its offset fit inside the " + mm(2 * c.Rv) + " view at any rotation."
+                   : "The part needs " + mm(2 * (c.Rp + c.e)) + " and the frame is " + mm(2 * c.Rv) + " tall. It loses a corner at " + pc(c.clipShare) + " of rotations, by up to " + mm(c.Rp + c.e - c.Rv) + ".");
 
       // Common parts: share of the listed packages that fit, shown as a percentage.
       var pct = Math.round(100 * c.fitCount / PARTS.length);
@@ -483,15 +501,16 @@
       var clipV = el("clipPath", { id: "clipView" });
       clipV.appendChild(el("circle", { cx: cx, cy: cx, r: c.Rv * sc }));
       var side = c.Rp * Math.SQRT2 * sc;
-      var sq = { x: cx + c.e * sc - side / 2, y: cx - side / 2, width: side, height: side };
+      var sq = { x: cx - side / 2, y: cx - c.e * sc - side / 2, width: side, height: side };
       var clipP = el("clipPath", { id: "clipPart" });
+      sq.transform = "rotate(" + c.rot + " " + cx + " " + (cx - c.e * sc) + ")";
       clipP.appendChild(el("rect", sq));
       defs.appendChild(clipV); defs.appendChild(clipP);
       svg.appendChild(defs);
 
       var g = el("g", { "clip-path": "url(#clipView)" });
       g.appendChild(el("rect", { x: 0, y: 0, width: S, height: S, fill: PANEL }));
-      g.appendChild(el("rect", { x: sq.x, y: sq.y, width: sq.width, height: sq.height, fill: WHITE }));
+      g.appendChild(el("rect", { x: sq.x, y: sq.y, width: sq.width, height: sq.height, transform: sq.transform, fill: WHITE }));
       [c.up, c.side].forEach(function (z) {
         var mid = (z.zoneIn + z.zoneOut) / 2, wid = z.zoneOut - z.zoneIn;
         var gp = el("g", { "clip-path": "url(#clipPart)" });
@@ -537,6 +556,46 @@
       svg.appendChild(el("text", { x: bx + bw, y: by + bh + 22, "text-anchor": "end" }, "0201: " + px(c.long0201) + " × " + px(c.short0201) + " px"));
     }
 
+    // The whole image the camera returns, with the part offset toward the top edge.
+    function drawFrame(c) {
+      var svg = document.getElementById("frame");
+      svg.innerHTML = "";
+      var W = 900, pad = 46;
+      var sc = (W - 2 * pad) / (2 * c.Rw);
+      var fw = 2 * c.Rw * sc, fh = 2 * c.Rv * sc;
+      var H = fh + 2 * pad;
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      var cx = W / 2, cy = H / 2, py = cy - c.e * sc;
+      var side = c.Rp * Math.SQRT2 * sc;
+      var sq = { x: cx - side / 2, y: py - side / 2, width: side, height: side, transform: "rotate(" + c.rot + " " + cx + " " + py + ")" };
+      var defs = el("defs", {});
+      var clipF = el("clipPath", { id: "clipFrame" });
+      clipF.appendChild(el("rect", { x: cx - fw / 2, y: cy - fh / 2, width: fw, height: fh }));
+      var clipQ = el("clipPath", { id: "clipFramePart" });
+      clipQ.appendChild(el("rect", sq));
+      defs.appendChild(clipF); defs.appendChild(clipQ);
+      svg.appendChild(defs);
+
+      // What falls outside the frame, as an outline
+      svg.appendChild(el("rect", { x: sq.x, y: sq.y, width: sq.width, height: sq.height, transform: sq.transform, fill: "none", stroke: "#f08c7e", "stroke-width": 2, "stroke-dasharray": "6 5" }));
+      var g = el("g", { "clip-path": "url(#clipFrame)" });
+      g.appendChild(el("rect", { x: 0, y: 0, width: W, height: H, fill: PANEL }));
+      g.appendChild(el("rect", { x: sq.x, y: sq.y, width: sq.width, height: sq.height, transform: sq.transform, fill: WHITE }));
+      [c.up, c.side].forEach(function (z) {
+        var mid = (z.zoneIn + z.zoneOut) / 2, wid = z.zoneOut - z.zoneIn;
+        var gp = el("g", { "clip-path": "url(#clipFramePart)" });
+        gp.appendChild(el("circle", { cx: cx, cy: cy, r: Math.max(0.5, mid * sc), fill: "none", stroke: YELLOW, "stroke-width": Math.max(3, wid * sc) }));
+        g.appendChild(gp);
+      });
+      // The circle that is safe at any rotation
+      g.appendChild(el("circle", { cx: cx, cy: cy, r: c.Rv * sc - 1, fill: "none", stroke: MUTED, "stroke-width": 1.5, "stroke-dasharray": "5 5" }));
+      svg.appendChild(g);
+      svg.appendChild(el("rect", { x: cx - fw / 2, y: cy - fh / 2, width: fw, height: fh, fill: "none", stroke: WHITE, "stroke-width": 3 }));
+      svg.appendChild(el("text", { x: cx - fw / 2, y: cy + fh / 2 + 28 }, mm(2 * c.Rw) + " \u00d7 " + mm(2 * c.Rv)));
+      svg.appendChild(el("text", { x: cx + fw / 2, y: cy + fh / 2 + 28, "text-anchor": "end" },
+        c.clipNow > 0 ? "Clipped " + mm(c.clipNow) + " At This Rotation" : "Nothing Clipped At This Rotation"));
+    }
+
     function row(label, sub, value) {
       return "<tr><td>" + label + (sub ? '<span class="sub">' + sub + "</span>" : "") + "</td><td>" + value + "</td></tr>";
     }
@@ -558,12 +617,15 @@
 
       drawSide(c);
       drawTop(c);
+      drawFrame(c);
 
       var html = "";
       html += row("View Diameter At Part", "", mm(2 * c.Rv));
       html += row("Pixel Size At Part", "", Math.round(c.px * 1000) + " µm");
       html += row("0201 In Pixels", "", px(c.long0201) + " × " + px(c.short0201));
+      html += row("Full Frame At Part", "Long side, then short side", mm(2 * c.Rw) + " \u00d7 " + mm(2 * c.Rv));
       html += row("Largest Part That Fits", "Diagonal, after the part offset", mm(c.fitDia));
+      html += row("Rotations That Clip This Part", "Share of all rotations where a corner leaves the frame", pc(c.clipShare));
       html += row("Up Light Angle", "At the part center, from the part surface", degRange(c.upElevLow, c.upElevHigh));
       html += row("Side Light Angle", "Under 45 deg is dark field", deg(c.sideElev));
       html += row("Up Light Reflection Zone", "Diameter on a flat part", mm(2 * c.up.zoneIn) + " to " + mm(2 * c.up.zoneOut));
